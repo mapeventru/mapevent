@@ -1,9 +1,5 @@
 data_30/
-diagrams/
 dist/
 load_testing/
-.gitlab-ci.yml
-README.md
 nohup.out
-mapevent-server
 migration

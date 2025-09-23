@@ -5,7 +5,7 @@ old
 load_testing
 data_30
 .env
-tg_bot
+# tg_bot
 frontend/node_modules/
 frontend/package-lock.json
 *.js

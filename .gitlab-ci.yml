@@ -1,0 +1,68 @@
+# image: "${CI_REGISTRY_IMAGE}:latest"
+image: "noojee/dat/dat:latest"
+
+stages:
+  - lint
+  # - test
+  # - build
+  # - deploy
+
+cache:
+  paths:
+    - cargo/registry/index/
+    - cargo/registry/cache/
+    - cargo/git/db/
+    - target/
+
+before_script:
+  - rustc --version
+  - cargo --version
+  - export CARGO_HOME=$(pwd)/cargo
+
+# build_job:
+#   stage: build
+#   image: $CI_REGISTRY/group/project/docker:24.0.5
+#   services:
+#     - name: $CI_REGISTRY/group/project/docker:24.0.5-dind
+#       alias: docker
+#   script:
+#     - docker build -t my-docker-image .
+#     - docker run my-docker-image /script/to/run/tests
+
+
+# build_job:
+#   stage: build
+#   script:
+#     - cargo build --release --package mapevent-server
+#   artifacts:
+#     paths:
+#       - target/release/tech_ui
+
+# test_job:
+#   stage: test
+#   script:
+#     # - cargo test --workspace # (all tests in the workspace)
+#     - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
+
+# lint_clippy_job:
+#   stage: lint
+#   allow_failure: true
+#   script:
+#     - rustup component add clippy
+#     - cargo clippy --workspace -- -D warnings
+
+lint_format_job:
+  image: registry.gitlab.com/noojee/dat:latest
+  stage: lint
+  allow_failure: true
+  script:
+    - cargo fmt --all -- --check
+
+# Optional deployment stage, replace with your deployment logic
+# deploy_job:
+#   stage: deploy
+#   script:
+#     - echo "Deploying your Rust application..."
+#     - # Add your deployment commands here, e.g., pushing to a container registry, deploying to a server
+#   only:
+#     - main # Only run on the main branch
