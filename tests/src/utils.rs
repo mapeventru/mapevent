@@ -65,15 +65,14 @@ pub async fn get_test_db_connection(
 ) -> impl Future<Output = anyhow::Result<sea_orm::DatabaseConnection>> {
     let env = setup("data").await.unwrap();
     let db_url = create_test_db(&env, "test_remove_event").await.unwrap();
-    let conn = get_sea_orm_connection(
+    get_sea_orm_connection(
         db_url,
         vec![
             "create.sql".to_owned(),
             "constraints.sql".to_owned(),
             "insert.sql".to_owned(),
         ],
-    );
-    conn
+    )
 }
 
 pub async fn get_sea_orm_connection(

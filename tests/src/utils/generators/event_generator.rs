@@ -115,16 +115,15 @@ fn generate_title_and_description(rng: &mut ThreadRng) -> (String, String) {
     let title_prefix = TITLE_PREFIXES.choose(rng).unwrap();
     let title_main_part = TITLE_MAIN_PARTS.choose(rng).unwrap();
     let title_suffix = TITLE_SUFFIXES.choose(rng).unwrap();
-    let title: String;
-    if Rng::random_bool(rng, 0.3) {
+    let title = if Rng::random_bool(rng, 0.3) {
         let title_pre_main_part = TITLE_PRE_MAIN_PARTS.choose(rng).unwrap();
-        title = format!(
+        format!(
             "{} {} {} {}",
             title_prefix, title_pre_main_part, title_main_part, title_suffix
-        );
+        )
     } else {
-        title = format!("{} {} {}", title_prefix, title_main_part, title_suffix);
-    }
+        format!("{} {} {}", title_prefix, title_main_part, title_suffix)
+    };
 
     let description_intro = DESCRIPTION_INTRO_PHRASES.choose(rng).unwrap();
     let description_main_part = DESCRIPTION_MAIN_PARTS

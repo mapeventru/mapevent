@@ -49,7 +49,7 @@ pub async fn handle_callback(
                         .await;
 
                     if let Some(chat_id) = msg.chat_id() {
-                        bot.send_message(chat_id, format!("Запрос отправлен!"))
+                        bot.send_message(chat_id, "Запрос отправлен!".to_string())
                             .await?;
                     }
                 }

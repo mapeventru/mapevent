@@ -267,6 +267,7 @@ pub async fn get_categories(
         .execute(request_id, ())
         .await
         .map_err(|_e| AppError::InternalServerError)?
+        .inner
         .into_iter()
         .map(|i| CategoryItem { id: i.0, name: i.1 })
         .collect();
@@ -357,7 +358,7 @@ async fn main() {
     let sampler = Arc::new(Sampler::new(10));
     tokio::spawn(monitor_load(sampler.clone()));
     let state = AppState {
-        sampler: sampler,
+        sampler,
         config: config.clone(),
         event_repository,
         location_repository,

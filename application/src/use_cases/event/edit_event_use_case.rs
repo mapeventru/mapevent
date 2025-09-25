@@ -75,7 +75,7 @@ where
         }
         if updated_event.get_image_path().is_empty() {
             let err_msg = "Failed to edit event: path to image must not be empty";
-            self.logger.warn(request_id, &err_msg);
+            self.logger.warn(request_id, err_msg);
             return Err(ErrorHandlingUtils::client_error(err_msg, None));
         }
         let edit_result = self.repository.update(&updated_event).await;

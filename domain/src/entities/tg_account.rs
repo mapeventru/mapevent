@@ -13,9 +13,7 @@ impl TgAccount {
                 tg_account
             )));
         }
-        Ok(Self {
-            0: tg_account.to_owned(),
-        })
+        Ok(Self(tg_account.to_owned()))
     }
 }
 

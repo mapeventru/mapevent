@@ -88,7 +88,6 @@ impl LocationRepository<i32> for SeaormLocationRepository {
             address: Set(location.get_address().to_owned()),
             latitude: Set(location.get_coordinates().get_latitude().0),
             longitude: Set(location.get_coordinates().get_longitude().0),
-            ..Default::default()
         };
         let updated_location = new_location_active_model.update(&self.db).await?;
         Ok(updated_location.id.into())

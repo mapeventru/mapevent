@@ -111,6 +111,7 @@ impl<ID: Identifier> EventCreationData<ID> {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         title: String,
         description: String,

@@ -13,7 +13,7 @@ impl Latitude {
                 raw_latitude
             )));
         }
-        Ok(Self { 0: raw_latitude })
+        Ok(Self(raw_latitude))
     }
 }
 
@@ -53,7 +53,7 @@ impl Longitude {
                 raw_longitude
             )));
         }
-        Ok(Self { 0: raw_longitude })
+        Ok(Self(raw_longitude))
     }
 }
 
@@ -103,11 +103,10 @@ impl Coordinates {
     }
 
     pub fn find_linear_distance(p1: &Self, p2: &Self) -> f64 {
-        let distance = f64::sqrt(
+        f64::sqrt(
             f64::powi(p1.get_latitude().0 - p2.get_latitude().0, 2)
                 + f64::powi(p1.get_longitude().0 - p2.get_longitude().0, 2),
-        );
-        distance
+        )
     }
 
     pub fn distance_km(&self, other: &Self) -> f64 {

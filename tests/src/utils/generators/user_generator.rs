@@ -14,7 +14,7 @@ impl<ID: Identifier> FakeEntity<ID> for User<ID> {
         let mut rng = rand::rng();
         use rand::distr::weighted::WeightedIndex;
         use rand_distr::{Distribution, Normal};
-        let roles = vec![UserRole::Default, UserRole::Privileged, UserRole::AdAgent];
+        let roles = [UserRole::Default, UserRole::Privileged, UserRole::AdAgent];
         let role_weights = vec![98, 2];
 
         let dist = WeightedIndex::new(&role_weights).unwrap();

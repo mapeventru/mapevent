@@ -14,9 +14,7 @@ impl Email {
                 raw_email
             )));
         }
-        Ok(Self {
-            0: raw_email.to_owned(),
-        })
+        Ok(Self(raw_email.to_owned()))
     }
 }
 

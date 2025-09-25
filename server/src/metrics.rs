@@ -28,11 +28,11 @@ pub fn get_iowait_percentage() -> Option<f32> {
     }
 
     let output_str = std::str::from_utf8(&output.stdout).ok().unwrap();
-    parse_iowait_from_iostat(&output_str)
+    parse_iowait_from_iostat(output_str)
 }
 
 fn parse_iowait_from_iostat(output: &str) -> Option<f32> {
-    let mut lines = output.lines().into_iter();
+    let mut lines = output.lines();
     let mut prev_line = None;
 
     for line in lines.by_ref().rev() {

@@ -18,6 +18,7 @@ pub struct EventCreationRequest {
 }
 
 impl EventCreationRequest {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         title: String,
         description: String,
@@ -45,10 +46,6 @@ impl EventCreationRequest {
             image_path,
         }
     }
-    // pub fn from_event<ID: Identifier>(event: &Event<ID>) -> Self {
-    //     Self::new()
-    // }
-    pub fn to_entity() {}
 }
 
 pub struct EventCreationRequestBuilder {
@@ -83,50 +80,50 @@ impl EventCreationRequestBuilder {
     }
     pub fn with_title(mut self, title: &str) -> Self {
         self.title = title.to_string();
-        return self;
+        self
     }
     pub fn with_description(mut self, description: &str) -> Self {
         self.description = description.to_string();
-        return self;
+        self
     }
     pub fn with_user_id(mut self, user_id: &str) -> Self {
         self.user_id = user_id.to_string();
-        return self;
+        self
     }
     pub fn with_location_id(mut self, location_id: &str) -> Self {
         self.location_id = location_id.to_string();
-        return self;
+        self
     }
     pub fn with_organizer_id(mut self, organizer_id: &str) -> Self {
         self.organizer_id = organizer_id.to_string();
-        return self;
+        self
     }
     pub fn with_category_ids(mut self, category_ids: Vec<&str>) -> Self {
         self.category_ids = category_ids
             .into_iter()
             .map(|s| s.to_string())
             .collect::<Vec<String>>();
-        return self;
+        self
     }
     pub fn with_latitude(mut self, latitude: &str) -> Self {
         self.latitude = latitude.to_string();
-        return self;
+        self
     }
     pub fn with_longitude(mut self, longitude: &str) -> Self {
         self.longitude = longitude.to_string();
-        return self;
+        self
     }
     pub fn with_start_datetime(mut self, start_datetime: &str) -> Self {
         self.start_datetime = start_datetime.to_string();
-        return self;
+        self
     }
     pub fn with_end_datetime(mut self, end_datetime: &str) -> Self {
         self.end_datetime = end_datetime.to_string();
-        return self;
+        self
     }
     pub fn with_image_path(mut self, image_path: &str) -> Self {
         self.image_path = image_path.to_string();
-        return self;
+        self
     }
     pub fn build(self) -> EventCreationRequest {
         EventCreationRequest {
@@ -142,5 +139,11 @@ impl EventCreationRequestBuilder {
             end_datetime: self.end_datetime,
             image_path: self.image_path,
         }
+    }
+}
+
+impl Default for EventCreationRequestBuilder {
+    fn default() -> Self {
+        Self::new()
     }
 }

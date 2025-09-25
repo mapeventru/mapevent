@@ -343,6 +343,7 @@ pub async fn receive_end_datetime(
     Ok(())
 }
 
+#[allow(clippy::type_complexity)]
 pub async fn confirm_details(
     bot: Bot,
     dialogue: MyDialogue,

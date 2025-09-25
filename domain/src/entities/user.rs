@@ -69,7 +69,7 @@ impl FirstName {
                 name
             )));
         }
-        Ok(Self { 0: name.to_owned() })
+        Ok(Self(name.to_owned()))
     }
 }
 
@@ -115,7 +115,7 @@ impl LastName {
                 name
             )));
         }
-        Ok(Self { 0: name.to_owned() })
+        Ok(Self(name.to_owned()))
     }
 }
 

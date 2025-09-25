@@ -13,9 +13,7 @@ impl Phone {
                 phone
             )));
         }
-        Ok(Self {
-            0: phone.to_owned(),
-        })
+        Ok(Self(phone.to_owned()))
     }
 }
 

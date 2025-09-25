@@ -31,15 +31,15 @@ impl<ID: Identifier> TargetID<ID> {
     pub fn from_str(category: &str, target_id: &str) -> Result<Self, ApiError> {
         match category {
             "EventCategory" => {
-                let category_id = CategoryID::<ID>::from_str(&target_id)?;
+                let category_id = CategoryID::<ID>::from_str(target_id)?;
                 Ok(TargetID::EventCategory(category_id))
             }
             "EventLocation" => {
-                let location_id = LocationID::<ID>::from_str(&target_id)?;
+                let location_id = LocationID::<ID>::from_str(target_id)?;
                 Ok(TargetID::EventLocation(location_id))
             }
             "EventOrganizer" => {
-                let organizer_id = OrganizerID::<ID>::from_str(&target_id)?;
+                let organizer_id = OrganizerID::<ID>::from_str(target_id)?;
                 Ok(TargetID::EventOrganizer(organizer_id))
             }
             _ => {

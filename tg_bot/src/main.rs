@@ -1,4 +1,3 @@
-use anyhow;
 use application::use_cases::interfaces::AbstractUseCase;
 use application::use_cases::user::create_user_use_case::CreateUserUseCase;
 use application::use_cases::user::find_user_by_tg_account_use_case::FindUserByTgAccountUseCase;

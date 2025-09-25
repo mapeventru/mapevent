@@ -39,7 +39,6 @@ use infrastructure::repositories::seaorm::seaorm_subscription_repository::Seaorm
 use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
 mod database_utils;
 use log::{info, warn};
-use pretty_env_logger;
 use std::collections::HashSet;
 use std::env;
 use uuid::Uuid;
@@ -183,9 +182,8 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let mut db_url = std::env::var("DATABASE_URL").unwrap();
 
-    match cli.db_url {
-        Some(url) => db_url = url,
-        None => (),
+    if let Some(url) = cli.db_url {
+        db_url = url;
     }
 
     let conn = get_sea_orm_connection(&db_url).await.unwrap();
