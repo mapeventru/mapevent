@@ -3,7 +3,7 @@ image: "noojee/dat/dat:latest"
 
 stages:
   - lint
-  # - test
+  - test
 
 cache:
   paths:
@@ -17,11 +17,12 @@ before_script:
   - cargo --version
   - export CARGO_HOME=$(pwd)/cargo
 
-# test_job:
-#   stage: test
-#   script:
-#     # - cargo test --workspace # (all tests in the workspace)
-#     - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
+test_job:
+  image: registry.gitlab.com/noojee/dat:latest
+  stage: test
+  script:
+    # - cargo test --workspace # (all tests in the workspace)
+    - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
 
 lint_format_job:
   image: registry.gitlab.com/noojee/dat:latest
@@ -31,6 +32,7 @@ lint_format_job:
     - cargo fmt --all -- --check
 
 lint_clippy_job:
+  image: registry.gitlab.com/noojee/dat:latest
   stage: lint
   allow_failure: true
   script:
