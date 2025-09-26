@@ -1,39 +1,68 @@
-# image: "${CI_REGISTRY_IMAGE}:latest"
-image: "noojee/dat/dat:latest"
-
 stages:
+  - fmt
   - lint
   - test
+  - deploy
 
 cache:
   paths:
     - cargo/registry/index/
     - cargo/registry/cache/
-    - cargo/git/db/
     - target/
 
-before_script:
-  - rustc --version
-  - cargo --version
-  - export CARGO_HOME=$(pwd)/cargo
+default:
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
 
-test_job:
+fmt_format_job:
+  stage: fmt
   image: registry.gitlab.com/noojee/dat:latest
-  stage: test
-  script:
-    # - cargo test --workspace # (all tests in the workspace)
-    - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
-
-lint_format_job:
-  image: registry.gitlab.com/noojee/dat:latest
-  stage: lint
   allow_failure: true
   script:
     - cargo fmt --all -- --check
+  cache: []
 
 lint_clippy_job:
-  image: registry.gitlab.com/noojee/dat:latest
   stage: lint
+  image: registry.gitlab.com/noojee/dat:latest
   allow_failure: true
   script:
     - cargo clippy --workspace
+
+test_job:
+  stage: test
+  image: registry.gitlab.com/noojee/dat:latest
+  script:
+    - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
+    - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
+  allow_failure: false
+
+report_job:
+  stage: test
+  dependencies:
+    - test_job
+  image: alpine:3.14
+  image: frankescobar/allure-docker-service:2.27.0
+  script:
+    - allure --version
+    - cp -r /persistent/allure-history/ /persistent/allure-results/history/
+    - allure generate /persistent/allure-results -o /persistent/allure-report --clean
+    - cp -r /persistent/allure-report/history/. /persistent/allure-history/
+  artifacts:
+    paths:
+      - public
+  before_script: []
+  cache: []
+
+
+create-pages:
+  image: alpine:3.14
+  pages:
+    publish: public
+  script:
+    - mkdir public
+    - mv /persistent/allure-report/* public
+  before_script: []
+  cache: []
