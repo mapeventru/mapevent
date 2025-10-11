@@ -1,5 +1,7 @@
 use crate::jwt::JWTService;
 use crate::tg_bot::TelegramOTPService;
+use application::use_cases::user::find_user_by_tg_account_use_case::FindUserByTgAccountUseCase;
+use infrastructure::logging::mock_logger::MockLogger;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -107,7 +109,16 @@ impl AuthService {
         &self,
         username: &str,
         otp_code: &str,
+        user_repo: std::sync::Arc<
+            tokio::sync::RwLock<
+                infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
+            >,
+        >,
     ) -> Result<Option<LoginResponse>, Box<dyn std::error::Error>> {
+        // User
+        let repo = &*user_repo.write().await;
+        let use_case = FindUserByTgAccountUseCase::new(repo, &MockLogger);
+
         match self.telegram_service.verify_otp(username, otp_code).await {
             Ok(Some(user_id)) => match self.jwt_service.generate_token(&user_id) {
                 Ok(token) => Ok(Some(LoginResponse { token, user_id })),

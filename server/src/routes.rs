@@ -186,9 +186,10 @@ pub async fn login(
     State(app_state): State<AppState>,
     Json(payload): Json<LoginRequest>,
 ) -> impl IntoResponse {
+    let user_repo = app_state.user_repository;
     match app_state
         .auth_service
-        .login(&payload.username, &payload.otp_code)
+        .login(&payload.username, &payload.otp_code, user_repo)
         .await
     {
         Ok(Some(login_response)) => (StatusCode::OK, Json(login_response)),

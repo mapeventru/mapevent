@@ -28,8 +28,6 @@ run_tests() {
     else
         echo "Warning: No test results found for $test_type tests"
     fi
-
-    # JUNIT_FILES+=("$junit_file")
 }
 
 run_tests "unit" "tests" "unit_tests"
@@ -45,13 +43,13 @@ if [ ${#JUNIT_FILES[@]} -ge 0 ]; then
     
     ./convert.py "$MERGED_JUNIT" "$ALLURE_RESULTS/junit.xml"
     
-    # rm -f "$MERGED_JUNIT"
-    # for junit_file in "${JUNIT_FILES[@]}"; do
-    #     rm -f "$junit_file"
-    # done"
-    # for junit_file in "${JUNIT_FILES[@]}"; do
-    #     rm -f "$junit_file"
-    # done
+    rm -f "$MERGED_JUNIT"
+    for junit_file in "${JUNIT_FILES[@]}"; do
+        rm -f "$junit_file"
+    done
+    for junit_file in "${JUNIT_FILES[@]}"; do
+        rm -f "$junit_file"
+    done
 else
     echo "Error: No test results found!"
     exit 1

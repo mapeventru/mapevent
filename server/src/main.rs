@@ -213,9 +213,9 @@ async fn main() {
         );
 
     let cors = CorsLayer::new()
-        .allow_origin(Any) // Allow all origins for local development
-        .allow_methods(Any) // Allow all methods (GET, POST, OPTIONS, etc.)
-        .allow_headers(Any); // Allow all headers
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
 
     let app = Router::new()
         .route("/api/request-otp", post(request_otp))
