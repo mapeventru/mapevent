@@ -34,7 +34,10 @@ impl SeaormLocationRepository {
 
 #[async_trait]
 impl LocationRepository<i32> for SeaormLocationRepository {
-    async fn find_by_id(&self, id: LocationID<i32>) -> Result<Option<Location>, Box<dyn Error>> {
+    async fn find_by_id(
+        &self,
+        id: LocationID<i32>,
+    ) -> Result<Option<Location>, Box<dyn Error + Send + Sync>> {
         let find_result: Option<locations::Model> =
             Locations::find_by_id(*id.inner()).one(&self.db).await?;
         if let Some(db_location) = find_result {
@@ -51,7 +54,7 @@ impl LocationRepository<i32> for SeaormLocationRepository {
         Ok(None)
     }
 
-    async fn find_all(&self) -> Result<Vec<Location>, Box<dyn Error>> {
+    async fn find_all(&self) -> Result<Vec<Location>, Box<dyn Error + Send + Sync>> {
         let db_locations: Vec<locations::Model> = Locations::find().all(&self.db).await?;
         let mut locations = Vec::<Location>::new();
         for db_location in db_locations {
@@ -71,7 +74,7 @@ impl LocationRepository<i32> for SeaormLocationRepository {
     async fn create(
         &self,
         location_creation_data: LocationCreationData,
-    ) -> Result<LocationID<i32>, Box<dyn Error>> {
+    ) -> Result<LocationID<i32>, Box<dyn Error + Send + Sync>> {
         let new_location_active_model = LocationActiveModel {
             address: Set(location_creation_data.address),
             latitude: Set(location_creation_data.coordinates.get_latitude().0),
@@ -82,7 +85,10 @@ impl LocationRepository<i32> for SeaormLocationRepository {
         Ok(created_location.id.into())
     }
 
-    async fn update<'a>(&self, location: &'a Location) -> Result<LocationID<i32>, Box<dyn Error>> {
+    async fn update<'a>(
+        &self,
+        location: &'a Location,
+    ) -> Result<LocationID<i32>, Box<dyn Error + Send + Sync>> {
         let new_location_active_model = LocationActiveModel {
             id: Set(*location.get_id().inner()),
             address: Set(location.get_address().to_owned()),
@@ -96,14 +102,17 @@ impl LocationRepository<i32> for SeaormLocationRepository {
     async fn delete(
         &self,
         location_id: LocationID<i32>,
-    ) -> Result<LocationID<i32>, Box<dyn Error>> {
+    ) -> Result<LocationID<i32>, Box<dyn Error + Send + Sync>> {
         Locations::delete_by_id(*location_id.inner())
             .exec(&self.db)
             .await?;
         Ok(location_id)
     }
 
-    async fn find_by_address(&self, address: &str) -> Result<Option<Location>, Box<dyn Error>> {
+    async fn find_by_address(
+        &self,
+        address: &str,
+    ) -> Result<Option<Location>, Box<dyn Error + Send + Sync>> {
         let find_result = Locations::find()
             .filter(locations::Column::Address.eq(address))
             .one(&self.db)
@@ -126,7 +135,7 @@ impl LocationRepository<i32> for SeaormLocationRepository {
         &self,
         user_coordinates: Coordinates,
         max_distance: f64,
-    ) -> Result<Vec<Location>, Box<dyn Error>> {
+    ) -> Result<Vec<Location>, Box<dyn Error + Send + Sync>> {
         let db_locations: Vec<locations::Model> = Locations::find().all(&self.db).await?;
         let mut locations = Vec::<Location>::new();
         for db_location in db_locations {

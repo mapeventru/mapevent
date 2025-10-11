@@ -36,7 +36,10 @@ impl SeaormOrganizerRepository {
 
 #[async_trait]
 impl OrganizerRepository<i32> for SeaormOrganizerRepository {
-    async fn find_by_id(&self, id: OrganizerID<i32>) -> Result<Option<Organizer>, Box<dyn Error>> {
+    async fn find_by_id(
+        &self,
+        id: OrganizerID<i32>,
+    ) -> Result<Option<Organizer>, Box<dyn Error + Send + Sync>> {
         let find_result: Option<organizers::Model> =
             Organizers::find_by_id(*id.inner()).one(&self.db).await?;
         if let Some(db_organizer) = find_result {
@@ -75,7 +78,7 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
         Ok(None)
     }
 
-    async fn find_all(&self) -> Result<Vec<Organizer>, Box<dyn Error>> {
+    async fn find_all(&self) -> Result<Vec<Organizer>, Box<dyn Error + Send + Sync>> {
         let db_organizers: Vec<organizers::Model> = Organizers::find().all(&self.db).await?;
         let mut organizers = Vec::<Organizer>::new();
         for db_organizer in db_organizers {
@@ -117,7 +120,7 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
     async fn create(
         &self,
         organizer_creation_data: OrganizerCreationData,
-    ) -> Result<OrganizerID<i32>, Box<dyn Error>> {
+    ) -> Result<OrganizerID<i32>, Box<dyn Error + Send + Sync>> {
         let new_organizer_active_model = OrganizerActiveModel {
             name: Set(organizer_creation_data.name.0),
             email: Set(organizer_creation_data.email.map(|e| e.0)),
@@ -132,7 +135,7 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
     async fn update<'a>(
         &self,
         organizer: &'a Organizer,
-    ) -> Result<OrganizerID<i32>, Box<dyn Error>> {
+    ) -> Result<OrganizerID<i32>, Box<dyn Error + Send + Sync>> {
         let new_organizer_active_model = OrganizerActiveModel {
             id: Set(*organizer.get_id().inner()),
             name: Set(organizer.get_name().0.clone()),
@@ -147,7 +150,7 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
     async fn delete(
         &self,
         organizer_id: OrganizerID<i32>,
-    ) -> Result<OrganizerID<i32>, Box<dyn Error>> {
+    ) -> Result<OrganizerID<i32>, Box<dyn Error + Send + Sync>> {
         Organizers::delete_by_id(*organizer_id.inner())
             .exec(&self.db)
             .await?;
@@ -157,7 +160,7 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
     async fn find_by_name(
         &self,
         name: &OrganizerName,
-    ) -> Result<Option<Organizer>, Box<dyn Error>> {
+    ) -> Result<Option<Organizer>, Box<dyn Error + Send + Sync>> {
         let find_result = Organizers::find()
             .filter(organizers::Column::Name.eq(&name.0))
             .one(&self.db)
@@ -198,7 +201,10 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
         Ok(None)
     }
 
-    async fn find_by_phone(&self, phone: &Phone) -> Result<Option<Organizer>, Box<dyn Error>> {
+    async fn find_by_phone(
+        &self,
+        phone: &Phone,
+    ) -> Result<Option<Organizer>, Box<dyn Error + Send + Sync>> {
         let find_result = Organizers::find()
             .filter(organizers::Column::Phone.eq(&phone.0))
             .one(&self.db)
@@ -239,7 +245,10 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
         Ok(None)
     }
 
-    async fn find_by_email(&self, email: &Email) -> Result<Option<Organizer>, Box<dyn Error>> {
+    async fn find_by_email(
+        &self,
+        email: &Email,
+    ) -> Result<Option<Organizer>, Box<dyn Error + Send + Sync>> {
         let find_result = Organizers::find()
             .filter(organizers::Column::Email.eq(&email.0))
             .one(&self.db)
@@ -283,7 +292,7 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
     async fn find_by_tg_account(
         &self,
         tg_account: &TgAccount,
-    ) -> Result<Option<Organizer>, Box<dyn Error>> {
+    ) -> Result<Option<Organizer>, Box<dyn Error + Send + Sync>> {
         let find_result = Organizers::find()
             .filter(organizers::Column::TgAccount.eq(&tg_account.0))
             .one(&self.db)

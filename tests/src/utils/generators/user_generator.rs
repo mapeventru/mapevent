@@ -14,7 +14,7 @@ impl<ID: Identifier> FakeEntity<ID> for User<ID> {
         let mut rng = rand::rng();
         use rand::distr::weighted::WeightedIndex;
         use rand_distr::{Distribution, Normal};
-        let roles = [UserRole::Default, UserRole::Privileged, UserRole::AdAgent];
+        let roles = [UserRole::Default, UserRole::AdAgent, UserRole::Moderator];
         let role_weights = vec![98, 2];
 
         let dist = WeightedIndex::new(&role_weights).unwrap();
@@ -40,7 +40,7 @@ impl<ID: Identifier> FakeEntity<ID> for User<ID> {
             }
             format!("@{}", username)
         };
-        let rating = f64::max(0.0, normal.sample(&mut rng)) as usize;
+        let rating = f64::max(0.0, normal.sample(&mut rng)) as u32;
         let creation_data = UserCreationData::new(
             FirstName::new(&raw_first_name).unwrap(),
             LastName::new(&raw_last_name).unwrap(),

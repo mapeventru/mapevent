@@ -8,9 +8,9 @@ mod unit_tests {
     use application::use_cases::user::remove_user_use_case::RemoveUserUseCase;
     use domain::entities::identifiers::{Identifier, UserID};
     use domain::repositories::user_repository::MockUserRepository;
+    use infrastructure::logging::mock_logger::MockLogger;
 
     use futures::executor::block_on;
-    use infrastructure::logging::mock_logger::MockLogger;
     use uuid::Uuid;
 
     pub fn common_params<ID: Identifier>() -> (Uuid, MockLogger, MockUserRepository<ID>) {

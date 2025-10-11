@@ -1,4 +1,5 @@
 {
     "max_search_radius": 50,
+    "min_user_post_score": 100,
     "log_level": "debug"
 }

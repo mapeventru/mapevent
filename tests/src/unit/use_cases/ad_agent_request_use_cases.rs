@@ -6,9 +6,9 @@ mod unit_tests {
     use application::use_cases::interfaces::AbstractUseCase;
     use domain::entities::identifiers::{AdAgentRequestID, Identifier};
     use domain::repositories::ad_agent_request_repository::MockAdAgentRequestRepository;
+    use infrastructure::logging::mock_logger::MockLogger;
 
     use futures::executor::block_on;
-    use infrastructure::logging::mock_logger::MockLogger;
     use uuid::Uuid;
 
     pub fn common_params<ID: Identifier>() -> (Uuid, MockLogger, MockAdAgentRequestRepository<ID>) {

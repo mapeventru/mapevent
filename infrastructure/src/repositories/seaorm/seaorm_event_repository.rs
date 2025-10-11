@@ -11,6 +11,7 @@ use domain::entities::coordinates::Coordinates;
 use domain::entities::coordinates::Latitude;
 use domain::entities::coordinates::Longitude;
 use domain::entities::event::CoordinateFilter;
+use domain::entities::event::EventStatus;
 use domain::entities::identifiers::{CategoryID, EventID, LocationID, OrganizerID, UserID};
 use domain::errors::ErrorHandlingUtils;
 use domain::repositories::event_repository::EventRepository;
@@ -77,7 +78,10 @@ impl SeaormEventRepository {
 
 #[async_trait]
 impl EventRepository<i32> for SeaormEventRepository {
-    async fn find_by_id(&self, id: EventID<i32>) -> Result<Option<Event>, Box<dyn Error>> {
+    async fn find_by_id(
+        &self,
+        id: EventID<i32>,
+    ) -> Result<Option<Event>, Box<dyn Error + Send + Sync>> {
         let find_result: Option<events::Model> = Events::find_by_id(*id.inner())
             .column_as(Expr::cust("location::text"), "location")
             .one(&self.db)
@@ -106,13 +110,14 @@ impl EventRepository<i32> for SeaormEventRepository {
                 db_event.end_datetime.to_utc(),
                 db_event.image_path,
             )?;
-            let event = Event::new(EventID::<i32>::new(db_event.id), data);
+            let mut event = Event::new(EventID::<i32>::new(db_event.id), data);
+            event.set_status(EventStatus::from_int(db_event.status_id)?);
             return Ok(Some(event));
         }
         Ok(None)
     }
 
-    async fn find_all(&self) -> Result<Vec<Event>, Box<dyn Error>> {
+    async fn find_all(&self) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
         let db_events: Vec<events::Model> = Events::find()
             .column_as(Expr::cust("location::text"), "location")
             .all(&self.db)
@@ -151,7 +156,7 @@ impl EventRepository<i32> for SeaormEventRepository {
     async fn create(
         &self,
         event_creation_data: EventCreationData,
-    ) -> Result<EventID<i32>, Box<dyn Error>> {
+    ) -> Result<EventID<i32>, Box<dyn Error + Send + Sync>> {
         let stmt = Statement::from_sql_and_values(
             DbBackend::Postgres,
             r#"
@@ -198,7 +203,10 @@ impl EventRepository<i32> for SeaormEventRepository {
         }
     }
 
-    async fn update<'a>(&self, event: &'a Event) -> Result<EventID<i32>, Box<dyn Error>> {
+    async fn update<'a>(
+        &self,
+        event: &'a Event,
+    ) -> Result<EventID<i32>, Box<dyn Error + Send + Sync>> {
         let transaction = self.db.begin().await?;
         let new_event_active_model = EventActiveModel {
             id: Set(*event.get_id().inner()),
@@ -236,7 +244,10 @@ impl EventRepository<i32> for SeaormEventRepository {
         Ok(updated_event.id.into())
     }
 
-    async fn delete(&self, event_id: EventID<i32>) -> Result<EventID<i32>, Box<dyn Error>> {
+    async fn delete(
+        &self,
+        event_id: EventID<i32>,
+    ) -> Result<EventID<i32>, Box<dyn Error + Send + Sync>> {
         let transaction = self.db.begin().await?;
         EventCategories::delete_many()
             .filter(event_categories::Column::EventId.eq(*event_id.inner()))
@@ -252,7 +263,7 @@ impl EventRepository<i32> for SeaormEventRepository {
     async fn find_by_location_id(
         &self,
         location_id: LocationID<i32>,
-    ) -> Result<Vec<Event>, Box<dyn Error>> {
+    ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
         let db_events: Vec<events::Model> = Events::find()
             .column_as(Expr::cust("location::text"), "location")
             .filter(events::Column::LocationId.eq(*location_id.inner()))
@@ -292,7 +303,7 @@ impl EventRepository<i32> for SeaormEventRepository {
     async fn find_by_organizer_id(
         &self,
         organizer_id: OrganizerID<i32>,
-    ) -> Result<Vec<Event>, Box<dyn Error>> {
+    ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
         let db_events: Vec<events::Model> = Events::find()
             .column_as(Expr::cust("location::text"), "location")
             .filter(events::Column::OrganizerId.eq(*organizer_id.inner()))
@@ -333,7 +344,9 @@ impl EventRepository<i32> for SeaormEventRepository {
         &self,
         max_radius_km: f64,
         filter: &'a EventFilter,
-    ) -> Result<Vec<Event>, Box<dyn Error>> {
+    ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
+        let search_path = get_search_path(&self.db).await.unwrap();
+        println!("search_path: {}", search_path);
         let mut condition = Condition::all();
         condition = condition.add(events::Column::StatusId.eq(1));
         if let Some(datetime_filter) = &filter.datetime_filter {
@@ -341,9 +354,10 @@ impl EventRepository<i32> for SeaormEventRepository {
                 .add(events::Column::StartDatetime.lte(datetime_filter.start_datetime))
                 .add(events::Column::EndDatetime.gt(datetime_filter.end_datetime));
         } else {
+            let now = Utc::now();
             condition = condition
-                .add(events::Column::StartDatetime.lte(Utc::now()))
-                .add(events::Column::EndDatetime.gt(Utc::now()));
+                .add(events::Column::StartDatetime.lte(now))
+                .add(events::Column::EndDatetime.gt(now));
         }
         if let Some(category_filter) = &filter.category_filter {
             condition = condition.add(
@@ -433,7 +447,10 @@ impl EventRepository<i32> for SeaormEventRepository {
         Ok(events)
     }
 
-    async fn withdraw_event(&self, id: EventID<i32>) -> Result<EventID<i32>, Box<dyn Error>> {
+    async fn withdraw_event(
+        &self,
+        id: EventID<i32>,
+    ) -> Result<EventID<i32>, Box<dyn Error + Send + Sync>> {
         let stmt = Statement::from_sql_and_values(
             DbBackend::Postgres,
             r#"
@@ -454,7 +471,10 @@ impl EventRepository<i32> for SeaormEventRepository {
         Ok(id)
     }
 
-    async fn publish_event(&self, id: EventID<i32>) -> Result<EventID<i32>, Box<dyn Error>> {
+    async fn publish_event(
+        &self,
+        id: EventID<i32>,
+    ) -> Result<EventID<i32>, Box<dyn Error + Send + Sync>> {
         let stmt = Statement::from_sql_and_values(
             DbBackend::Postgres,
             r#"
@@ -474,4 +494,16 @@ impl EventRepository<i32> for SeaormEventRepository {
         self.db.query_one(stmt).await?;
         Ok(id)
     }
+}
+
+pub async fn get_search_path(db: &DatabaseConnection) -> Result<String, DbErr> {
+    let result: Option<String> = db
+        .query_one(sea_orm::Statement::from_string(
+            db.get_database_backend(),
+            "SHOW search_path".to_string(),
+        ))
+        .await?
+        .and_then(|row| row.try_get("", "search_path").ok());
+
+    Ok(result.unwrap_or_else(|| "unknown".to_string()))
 }

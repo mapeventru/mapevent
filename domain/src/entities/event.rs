@@ -54,6 +54,15 @@ impl EventStatus {
         };
         Ok(status)
     }
+    pub fn from_string(value: &str) -> Result<Self, String> {
+        let lowercased = value.to_lowercase();
+        let status = match lowercased.as_str() {
+            "on_moderation" => EventStatus::OnModeration,
+            "published" => EventStatus::Published,
+            _ => return Err(format!("Can't convert '{}' to EventStatus", value)),
+        };
+        Ok(status)
+    }
     pub fn to_int(&self) -> i32 {
         *self as i32
     }
@@ -141,8 +150,14 @@ impl<ID: Identifier> Event<ID> {
     pub fn get_title(&self) -> &String {
         &self.title
     }
+    pub fn set_title(&mut self, new_title: String) {
+        self.title = new_title
+    }
     pub fn get_description(&self) -> &String {
         &self.description
+    }
+    pub fn set_description(&mut self, new_description: String) {
+        self.description = new_description
     }
     pub fn get_status(&self) -> EventStatus {
         self.status
@@ -153,26 +168,50 @@ impl<ID: Identifier> Event<ID> {
     pub fn get_user_id(&self) -> &UserID<ID> {
         &self.user_id
     }
+    pub fn set_user_id(&mut self, new_user_id: UserID<ID>) {
+        self.user_id = new_user_id
+    }
     pub fn get_location_id(&self) -> &LocationID<ID> {
         &self.location_id
+    }
+    pub fn set_location_id(&mut self, location_id: LocationID<ID>) {
+        self.location_id = location_id
     }
     pub fn get_organizer_id(&self) -> &OrganizerID<ID> {
         &self.organizer_id
     }
+    pub fn set_organizer_id(&mut self, new_organizer_id: OrganizerID<ID>) {
+        self.organizer_id = new_organizer_id
+    }
     pub fn get_category_ids(&self) -> &HashSet<CategoryID<ID>> {
         &self.category_ids
+    }
+    pub fn set_category_ids(&mut self, new_category_ids: HashSet<CategoryID<ID>>) {
+        self.category_ids = new_category_ids
     }
     pub fn get_coordinates(&self) -> &Coordinates {
         &self.coordinates
     }
+    pub fn set_coordinates(&mut self, new_coordinates: Coordinates) {
+        self.coordinates = new_coordinates
+    }
     pub fn get_start_datetime(&self) -> &DateTime<Utc> {
         &self.start_datetime
+    }
+    pub fn set_start_datetime(&mut self, new_start_datetime: DateTime<Utc>) {
+        self.start_datetime = new_start_datetime
     }
     pub fn get_end_datetime(&self) -> &DateTime<Utc> {
         &self.end_datetime
     }
+    pub fn set_end_datetime(&mut self, new_end_datetime: DateTime<Utc>) {
+        self.end_datetime = new_end_datetime
+    }
     pub fn get_image_path(&self) -> &String {
         &self.image_path
+    }
+    pub fn set_image_path(&mut self, new_image_path: String) {
+        self.image_path = new_image_path
     }
 }
 

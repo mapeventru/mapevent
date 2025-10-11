@@ -9,7 +9,10 @@ use crate::{
     errors::{ApiError, ErrorHandlingUtils},
 };
 
+use optional_struct::optional_struct;
+
 #[derive(Clone)]
+#[optional_struct]
 pub struct UserCreationData {
     pub role: UserRole,
     pub first_name: FirstName,

@@ -4,7 +4,10 @@ use crate::{
     errors::{ApiError, ErrorHandlingUtils},
 };
 
+use optional_struct::optional_struct;
+
 #[derive(Clone)]
+#[optional_struct]
 pub struct OrganizerCreationData {
     pub name: OrganizerName,
     pub email: Option<Email>,

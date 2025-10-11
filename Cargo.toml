@@ -5,9 +5,9 @@ members = [
     "application",
     "infrastructure",
     "tests",
-    "tech_ui",
+    # "tech_ui",
     "server",
-    "tg_bot",
+    # "tg_bot",
 ]
 
 [workspace.dependencies]

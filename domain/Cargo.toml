@@ -14,3 +14,4 @@ wither.workspace = true
 haversine = "0.2.1"
 rand = "^0.9"
 mockall.workspace = true
+optional_struct = "0.5.2"

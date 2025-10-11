@@ -4,6 +4,7 @@ use application::use_cases::event::find_event_use_case::FindEventUseCase;
 use application::use_cases::event::publish_event_use_case::PublishEventUseCase;
 use application::use_cases::event::remove_event_use_case::RemoveEventUseCase;
 use application::use_cases::event::search_events_use_case::SearchEventsUseCase;
+use application::use_cases::event::user_create_event_use_case::UserCreateEventUseCase;
 use application::use_cases::event::withdraw_event_use_case::WithdrawEventUseCase;
 use application::use_cases::interfaces::AbstractUseCase;
 use application::use_cases::location::create_location_use_case::CreateLocationUseCase;
@@ -82,7 +83,31 @@ enum Commands {
         rating: usize,
     },
 
-    CreateEvent {
+    AdAgentCreateEvent {
+        #[clap(long)]
+        title: String,
+        #[clap(long)]
+        description: String,
+        #[clap(long)]
+        user_id: String,
+        #[clap(long)]
+        location_id: String,
+        #[clap(long)]
+        organizer_id: String,
+        #[clap(long)]
+        category_ids: Vec<String>,
+        #[clap(long)]
+        latitude: String,
+        #[clap(long)]
+        longitude: String,
+        #[clap(long)]
+        start_datetime: String,
+        #[clap(long)]
+        end_datetime: String,
+        #[clap(long)]
+        image_path: String,
+    },
+    UserCreateEvent {
         #[clap(long)]
         title: String,
         #[clap(long)]
@@ -337,7 +362,7 @@ async fn main() -> Result<()> {
             }
         }
 
-        Commands::CreateEvent {
+        Commands::AdAgentCreateEvent {
             title,
             description,
             user_id,
@@ -365,6 +390,41 @@ async fn main() -> Result<()> {
             };
             let event_repo = SeaormEventRepository::new(conn.clone());
             let use_case = CreateEventUseCase::new(&event_repo, &logger);
+            let request_id = Uuid::new_v4();
+            let id = use_case
+                .execute(request_id, new_event_request)
+                .await
+                .unwrap();
+            info!("Event[{}] created successfully", id.inner());
+        }
+        Commands::UserCreateEvent {
+            title,
+            description,
+            user_id,
+            location_id,
+            organizer_id,
+            category_ids,
+            latitude,
+            longitude,
+            start_datetime,
+            end_datetime,
+            image_path,
+        } => {
+            let new_event_request = EventCreationRequest {
+                title,
+                description,
+                user_id,
+                location_id,
+                organizer_id,
+                category_ids,
+                latitude,
+                longitude,
+                start_datetime,
+                end_datetime,
+                image_path,
+            };
+            let event_repo = SeaormEventRepository::new(conn.clone());
+            let use_case = UserCreateEventUseCase::new(&event_repo, &logger);
             let request_id = Uuid::new_v4();
             let id = use_case
                 .execute(request_id, new_event_request)

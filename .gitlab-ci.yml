@@ -50,12 +50,8 @@ report_job:
     - cp -r /persistent/allure-history/ /persistent/allure-results/history/
     - allure generate /persistent/allure-results -o /persistent/allure-report --clean
     - cp -r /persistent/allure-report/history/. /persistent/allure-history/
-  artifacts:
-    paths:
-      - public
   before_script: []
   cache: []
-
 
 create-pages:
   image: alpine:3.14

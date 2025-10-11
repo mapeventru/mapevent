@@ -18,23 +18,26 @@ where
     async fn find_by_id(
         &self,
         id: SubscriptionID<ID>,
-    ) -> Result<Option<Subscription<ID>>, Box<dyn Error>>;
-    async fn find_all(&self) -> Result<Vec<Subscription<ID>>, Box<dyn Error>>;
+    ) -> Result<Option<Subscription<ID>>, Box<dyn Error + Send + Sync>>;
+    async fn find_all(&self) -> Result<Vec<Subscription<ID>>, Box<dyn Error + Send + Sync>>;
     async fn create(
         &self,
         entity_creation_data: SubscriptionCreationData<ID>,
-    ) -> Result<SubscriptionID<ID>, Box<dyn Error>>;
+    ) -> Result<SubscriptionID<ID>, Box<dyn Error + Send + Sync>>;
     async fn update<'a>(
         &self,
         entity: &'a Subscription<ID>,
-    ) -> Result<SubscriptionID<ID>, Box<dyn Error>>;
-    async fn delete(&self, id: SubscriptionID<ID>) -> Result<SubscriptionID<ID>, Box<dyn Error>>;
+    ) -> Result<SubscriptionID<ID>, Box<dyn Error + Send + Sync>>;
+    async fn delete(
+        &self,
+        id: SubscriptionID<ID>,
+    ) -> Result<SubscriptionID<ID>, Box<dyn Error + Send + Sync>>;
     async fn find_by_user_id(
         &self,
         user_id: UserID<ID>,
-    ) -> Result<Vec<Subscription<ID>>, Box<dyn Error>>;
+    ) -> Result<Vec<Subscription<ID>>, Box<dyn Error + Send + Sync>>;
     async fn find_by_target_id(
         &self,
         target_id: TargetID<ID>,
-    ) -> Result<Vec<Subscription<ID>>, Box<dyn Error>>;
+    ) -> Result<Vec<Subscription<ID>>, Box<dyn Error + Send + Sync>>;
 }

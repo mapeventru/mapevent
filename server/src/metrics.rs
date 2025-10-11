@@ -1,5 +1,9 @@
 use log::error;
+use log::info;
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 use sysinfo::System;
 use tokio::runtime::Handle;
 
@@ -79,4 +83,36 @@ pub fn calculate_sample_rate(sys: &System, metrics: &SystemMetrics) -> u32 {
     }
 
     new_rate.clamp(1, 100)
+}
+
+#[derive(Debug)]
+pub struct Sampler {
+    pub sample_rate: AtomicU32,
+}
+
+impl Sampler {
+    pub fn new(rate: u32) -> Self {
+        Sampler {
+            sample_rate: AtomicU32::new(rate),
+        }
+    }
+
+    pub fn set_rate(&self, new_rate: u32) {
+        self.sample_rate.store(new_rate, Ordering::Relaxed);
+    }
+}
+
+pub async fn monitor_load(sampler: Arc<Sampler>) {
+    use sysinfo::System;
+    let mut sys = System::new();
+
+    loop {
+        let metrics = collect_metrics(&mut sys).await;
+        let new_rate = calculate_sample_rate(&sys, &metrics);
+        if new_rate < 100 {
+            info!("sample_rate: {}", new_rate);
+        }
+        sampler.set_rate(new_rate);
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
 }

@@ -1,7 +1,5 @@
 use serde::Deserialize;
 
-// use crate::entities::{event::Event, identifiers::Identifier};
-
 #[derive(Clone, Deserialize)]
 pub struct EventCreationRequest {
     pub title: String,
@@ -15,6 +13,23 @@ pub struct EventCreationRequest {
     pub start_datetime: String,
     pub end_datetime: String,
     pub image_path: String,
+}
+
+#[derive(Clone, Deserialize)]
+pub struct EventEditRequest {
+    pub event_id: String,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub status: Option<String>,
+    pub user_id: Option<String>,
+    pub location_id: Option<String>,
+    pub organizer_id: Option<String>,
+    pub category_ids: Option<Vec<String>>,
+    pub latitude: Option<String>,
+    pub longitude: Option<String>,
+    pub start_datetime: Option<String>,
+    pub end_datetime: Option<String>,
+    pub image_path: Option<String>,
 }
 
 impl EventCreationRequest {

@@ -10,8 +10,8 @@ use std::fmt::{Debug, Display, Error, Formatter};
 #[derive(Clone, Debug, Copy, PartialEq, Eq, Serialize)]
 pub enum UserRole {
     Default = 0,
-    Privileged = 1,
-    AdAgent = 2,
+    AdAgent = 1,
+    Moderator = 2,
 }
 
 impl UserRole {
@@ -19,8 +19,8 @@ impl UserRole {
     pub fn from_int(role_id: usize) -> Result<Self, UserRoleConversionError> {
         match role_id {
             0 => Ok(Self::Default),
-            1 => Ok(Self::Privileged),
-            2 => Ok(Self::AdAgent),
+            1 => Ok(Self::AdAgent),
+            2 => Ok(Self::Moderator),
             _ => Err(UserRoleConversionError::new(&format!(
                 "incorrect role_id: '{:}'",
                 role_id
@@ -160,11 +160,11 @@ pub struct User<ID: Identifier> {
     email: Option<Email>,
     phone: Option<Phone>,
     tg_account: TgAccount,
-    rating: usize,
+    rating: u32,
 }
 
 impl<ID: Identifier> User<ID> {
-    const DEFAULT_RATING: usize = 100;
+    const DEFAULT_RATING: u32 = 100;
 
     // pub fn new(
     //     id: UserID<ID>,
@@ -221,10 +221,10 @@ impl<ID: Identifier> User<ID> {
     pub fn get_tg_account(&self) -> &TgAccount {
         &self.tg_account
     }
-    pub fn get_rating(&self) -> usize {
+    pub fn get_rating(&self) -> u32 {
         self.rating
     }
-    pub fn set_rating(&mut self, new_rating: usize) {
+    pub fn set_rating(&mut self, new_rating: u32) {
         self.rating = new_rating
     }
 }

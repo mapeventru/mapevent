@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod unit_tests {
     use crate::utils::object_mothers::event_mother::EventMother;
+    use crate::utils::object_mothers::user_mother::UserMother;
     use crate::utils::use_case_mock_setup;
     use application::use_cases::event::create_event_use_case::CreateEventUseCase;
     use application::use_cases::event::find_event_use_case::FindEventUseCase;
@@ -10,10 +11,11 @@ mod unit_tests {
     use domain::entities::coordinates::{Coordinates, Latitude, Longitude};
     use domain::entities::event::{CategoryFilter, CoordinateFilter, EventFilter};
     use domain::entities::identifiers::{CategoryID, EventID, Identifier};
+    use domain::entities::user::UserRole;
     use domain::repositories::event_repository::MockEventRepository;
+    use infrastructure::logging::mock_logger::MockLogger;
 
     use futures::executor::block_on;
-    use infrastructure::logging::mock_logger::MockLogger;
     use std::collections::HashSet;
     use uuid::Uuid;
 
@@ -32,10 +34,13 @@ mod unit_tests {
             .return_once(|_e| Ok(EventID::new(0)));
         let event_creation_request = EventMother::event_creation_request(0);
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let new_event_id =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()))
-                .expect("Should succeed");
+        let new_event_id = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        )
+        .expect("Should succeed");
 
         assert_eq!(new_event_id, 0.into());
     }
@@ -50,9 +55,12 @@ mod unit_tests {
         let mut event_creation_request = EventMother::event_creation_request(0);
         event_creation_request.title = "".to_owned();
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }
@@ -67,9 +75,12 @@ mod unit_tests {
         let mut event_creation_request = EventMother::event_creation_request(0);
         event_creation_request.description = "".to_owned();
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }
@@ -84,9 +95,12 @@ mod unit_tests {
         let mut event_creation_request = EventMother::event_creation_request(0);
         event_creation_request.latitude = "-91".to_owned();
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }
@@ -101,9 +115,12 @@ mod unit_tests {
         let mut event_creation_request = EventMother::event_creation_request(0);
         event_creation_request.latitude = "91".to_owned();
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }
@@ -118,9 +135,12 @@ mod unit_tests {
         let mut event_creation_request = EventMother::event_creation_request(0);
         event_creation_request.longitude = "-181".to_owned();
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }
@@ -135,9 +155,12 @@ mod unit_tests {
         let mut event_creation_request = EventMother::event_creation_request(0);
         event_creation_request.longitude = "181".to_owned();
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }
@@ -158,9 +181,12 @@ mod unit_tests {
             event_creation_request.start_datetime,
         );
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
+        let mut ad_agent = UserMother::entity(1.into());
+        ad_agent.set_role(UserRole::AdAgent);
 
-        let result =
-            block_on(create_event_use_case.execute(request_id, event_creation_request.clone()));
+        let result = block_on(
+            create_event_use_case.execute(request_id, (event_creation_request, ad_agent, 100)),
+        );
 
         assert!(result.is_err());
     }

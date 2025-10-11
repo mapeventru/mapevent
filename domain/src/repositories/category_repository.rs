@@ -16,5 +16,5 @@ pub trait CategoryRepository<ID>: Send + Sync
 where
     ID: Identifier,
 {
-    async fn get_all_categories(&self) -> Result<Categories<ID>, Box<dyn Error>>;
+    async fn get_all_categories(&self) -> Result<Categories<ID>, Box<dyn Error + Send + Sync>>;
 }

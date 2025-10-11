@@ -8,9 +8,9 @@ mod unit_tests {
     use application::use_cases::subscription::remove_subscription_use_case::RemoveSubscriptionUseCase;
     use domain::entities::identifiers::{Identifier, SubscriptionID};
     use domain::repositories::subscription_repository::MockSubscriptionRepository;
+    use infrastructure::logging::mock_logger::MockLogger;
 
     use futures::executor::block_on;
-    use infrastructure::logging::mock_logger::MockLogger;
     use uuid::Uuid;
 
     pub fn common_params<ID: Identifier>() -> (Uuid, MockLogger, MockSubscriptionRepository<ID>) {
@@ -166,8 +166,8 @@ mod unit_tests {
     #[test]
     fn test_subscription_delete() {
         let (request_id, logger, mut repo) = common_params();
-        let subscription_id = SubscriptionID::new(1);
         repo.expect_delete().once().return_once(|id| Ok(id));
+        let subscription_id = SubscriptionID::new(1);
         let remove_use_case = RemoveSubscriptionUseCase::new(&repo, &logger);
 
         let removed_id = block_on(remove_use_case.execute(request_id, subscription_id.clone()))

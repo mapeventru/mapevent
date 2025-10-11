@@ -11,3 +11,5 @@ frontend/package-lock.json
 *.js
 allure-report/
 test_db
+allure
+*.txt

@@ -21,7 +21,7 @@ notify = { version = "8.0" }
 reqwest = { version = "0.12.15", features = ["json"] }
 axum = { version = "0.8.3", features = ["macros"] }
 tokio-util = { version = "0.7.15", features = ["io"] }
-tower-http = { version = "0.6.2", features = ["fs", "trace"] }
+tower-http = { version = "0.6.2", features = ["fs", "trace", "cors"] }
 tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
 tracing = "0.1"
 tracing-log = "0.2.0"
@@ -29,3 +29,6 @@ hyper = "1.6.0"
 rand = "0.9.1"
 sysinfo = "0.35.1"
 procfs = "0.17"
+jsonwebtoken = "9.3.1"
+teloxide = { version = "0.17", features = ["full"] }
+chrono.workspace = true

@@ -39,7 +39,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn find_by_id(
         &self,
         id: SubscriptionID<i32>,
-    ) -> Result<Option<Subscription>, Box<dyn Error>> {
+    ) -> Result<Option<Subscription>, Box<dyn Error + Send + Sync>> {
         let find_result: Option<category_subscriptions::Model> =
             Subscriptions::find_by_id(*id.inner()).one(&self.db).await?;
         if let Some(db_subscription) = find_result {
@@ -55,7 +55,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
         Ok(None)
     }
 
-    async fn find_all(&self) -> Result<Vec<Subscription>, Box<dyn Error>> {
+    async fn find_all(&self) -> Result<Vec<Subscription>, Box<dyn Error + Send + Sync>> {
         let db_subscriptions: Vec<category_subscriptions::Model> =
             Subscriptions::find().all(&self.db).await?;
         let mut subscriptions = Vec::<Subscription>::new();
@@ -75,7 +75,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn create(
         &self,
         subscription_creation_data: SubscriptionCreationData,
-    ) -> Result<SubscriptionID<i32>, Box<dyn Error>> {
+    ) -> Result<SubscriptionID<i32>, Box<dyn Error + Send + Sync>> {
         let new_subscription_active_model = SubscriptionActiveModel {
             user_id: Set(*subscription_creation_data.user_id.inner()),
             category_id: Set(subscription_creation_data.target_id.to_int()),
@@ -88,7 +88,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn update<'a>(
         &self,
         subscription: &'a Subscription,
-    ) -> Result<SubscriptionID<i32>, Box<dyn Error>> {
+    ) -> Result<SubscriptionID<i32>, Box<dyn Error + Send + Sync>> {
         let updated_subscription_active_model = SubscriptionActiveModel {
             user_id: Set(*subscription.get_user_id().inner()),
             category_id: Set(subscription.get_target_id().to_int()),
@@ -101,7 +101,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn delete(
         &self,
         subscription_id: SubscriptionID<i32>,
-    ) -> Result<SubscriptionID<i32>, Box<dyn Error>> {
+    ) -> Result<SubscriptionID<i32>, Box<dyn Error + Send + Sync>> {
         Subscriptions::delete_by_id(*subscription_id.inner())
             .exec(&self.db)
             .await?;
@@ -111,7 +111,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn find_by_user_id(
         &self,
         user_id: UserID<i32>,
-    ) -> Result<Vec<Subscription>, Box<dyn Error>> {
+    ) -> Result<Vec<Subscription>, Box<dyn Error + Send + Sync>> {
         let db_subscriptions = Subscriptions::find()
             .filter(category_subscriptions::Column::UserId.eq(*user_id.inner()))
             .all(&self.db)
@@ -133,7 +133,7 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn find_by_target_id(
         &self,
         target_id: TargetID<i32>,
-    ) -> Result<Vec<Subscription>, Box<dyn Error>> {
+    ) -> Result<Vec<Subscription>, Box<dyn Error + Send + Sync>> {
         let db_subscriptions = Subscriptions::find()
             .filter(category_subscriptions::Column::CategoryId.eq(target_id.to_int()))
             .all(&self.db)

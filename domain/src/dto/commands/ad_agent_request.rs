@@ -5,10 +5,12 @@ use crate::{
 };
 
 use chrono::{DateTime, Utc};
+use optional_struct::optional_struct;
 use serde::Deserialize;
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Deserialize)]
+#[optional_struct]
 pub struct AdAgentRequestCreationData<ID: Identifier> {
     pub user_id: UserID<ID>,
     pub created_at: DateTime<Utc>,

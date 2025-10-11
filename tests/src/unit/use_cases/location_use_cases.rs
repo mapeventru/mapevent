@@ -8,9 +8,9 @@ mod unit_tests {
     use domain::entities::identifiers::{Identifier, LocationID};
     use domain::entities::location::Location;
     use domain::repositories::location_repository::MockLocationRepository;
+    use infrastructure::logging::mock_logger::MockLogger;
 
     use futures::executor::block_on;
-    use infrastructure::logging::mock_logger::MockLogger;
     use uuid::Uuid;
 
     pub fn common_params<ID: Identifier>() -> (Uuid, MockLogger, MockLocationRepository<ID>) {

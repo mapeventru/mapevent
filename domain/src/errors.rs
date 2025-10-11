@@ -4,7 +4,7 @@ use std::{error::Error, fmt};
 pub struct ApiError {
     pub code: u16,
     pub message: String,
-    pub error: Option<Box<dyn Error>>,
+    pub error: Option<Box<dyn Error + Send + Sync>>,
 }
 
 impl fmt::Display for ApiError {
@@ -38,7 +38,10 @@ impl std::error::Error for ApiError {}
 pub struct ErrorHandlingUtils {}
 
 impl ErrorHandlingUtils {
-    pub fn client_error(error_message: &str, error: Option<Box<dyn Error>>) -> ApiError {
+    pub fn client_error(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
         ApiError {
             code: 400,
             message: String::from(error_message),
@@ -52,7 +55,7 @@ impl ErrorHandlingUtils {
             error: None,
         }
     }
-    pub fn invalid_request_data(error: Option<Box<dyn Error>>) -> ApiError {
+    pub fn invalid_request_data(error: Option<Box<dyn Error + Send + Sync>>) -> ApiError {
         let invalid_request_data_message = "Error: invalid request data";
         ApiError {
             code: 400,
@@ -76,7 +79,10 @@ impl ErrorHandlingUtils {
             error: None,
         }
     }
-    pub fn application_error(error_message: &str, error: Option<Box<dyn Error>>) -> ApiError {
+    pub fn application_error(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
         ApiError {
             code: 500,
             message: String::from(error_message),

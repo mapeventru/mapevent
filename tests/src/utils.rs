@@ -1,122 +1,130 @@
 pub mod generators;
 pub mod object_mothers;
+pub mod static_table_loader;
 
 use infrastructure::logging::mock_logger::MockLogger;
-use sea_orm::sqlx::{postgres::PgPoolOptions, PgPool};
-use sea_orm::ConnectOptions;
-use std::path::PathBuf;
-use std::time::Duration;
-use std::{fs, future::Future};
-use testcontainers::{
-    core::{Mount, WaitFor},
-    runners::AsyncRunner,
-    ContainerAsync, GenericImage, ImageExt,
-};
+
+use lazy_static::lazy_static;
+use regex::Regex;
+use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbErr, Statement};
+use std::fs::{self};
 use uuid::Uuid;
+
+lazy_static! {
+    static ref TABLE_PATTERN: Regex =
+        Regex::new(r#"(CREATE TABLE|ALTER TABLE IF EXISTS|REFERENCES)\s+"#).unwrap();
+}
 
 pub fn use_case_mock_setup() -> (Uuid, MockLogger) {
     (Uuid::new_v4(), MockLogger)
 }
 
-pub struct TestEnv {
-    pub container: ContainerAsync<GenericImage>,
-    pub port: u16,
+pub struct TestContext {
+    pub conn: DatabaseConnection,
+    schema_name: String,
 }
 
-pub async fn setup(data_dir: &str) -> anyhow::Result<TestEnv> {
-    let wait = WaitFor::message_on_stderr("database system is ready to accept connections");
-    let postgis = GenericImage::new("postgis/postgis", "16-3.5-alpine")
-        .with_wait_for(wait.clone())
-        .with_startup_timeout(Duration::from_secs(240))
-        .with_env_var("POSTGRES_USER", "postgres")
-        .with_env_var("POSTGRES_PASSWORD", "postgres")
-        .with_env_var("POSTGRES_DB", "postgres");
+pub async fn get_search_path(db: &DatabaseConnection) -> Result<String, DbErr> {
+    let result: Option<String> = db
+        .query_one(sea_orm::Statement::from_string(
+            db.get_database_backend(),
+            "SHOW search_path".to_string(),
+        ))
+        .await?
+        .and_then(|row| row.try_get("", "search_path").ok());
 
-    let host_path = PathBuf::from(data_dir).canonicalize()?;
-    let container_request = postgis.with_mount(Mount::bind_mount(
-        host_path.to_str().unwrap(),
-        "/data".to_string(),
-    ));
-
-    let container = container_request.start().await?;
-    let port = container.get_host_port_ipv4(5432).await?;
-
-    Ok(TestEnv { container, port })
+    Ok(result.unwrap_or_else(|| "unknown".to_string()))
 }
 
-pub async fn create_test_db(env: &TestEnv, db_name: &str) -> anyhow::Result<String> {
-    let admin_url = format!(
-        "postgres://postgres:postgres@localhost:{}/postgres",
-        env.port
-    );
-    let pool = sea_orm::sqlx::PgPool::connect(&admin_url).await?;
+impl TestContext {
+    pub async fn new() -> Self {
+        // let test_db_url = env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL var must be set");
+        let test_db_url = "postgres://test_user:test_password@localhost:5432/test_db";
+        let schema_name = format!("test_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
+        // println!("schema_name: {}", schema_name);
 
-    sea_orm::sqlx::query(&format!("CREATE DATABASE \"{}\"", db_name))
-        .execute(&pool)
-        .await?;
+        let mut opt = ConnectOptions::new(test_db_url);
+        opt.max_connections(1);
+        let test_db_conn = Database::connect(opt).await.unwrap();
 
-    Ok(format!(
-        "postgres://postgres:postgres@localhost:{}/{}",
-        env.port, db_name
-    ))
-}
+        let set_schema = format!("SET search_path TO {}, public", schema_name);
+        let stmt = Statement::from_string(test_db_conn.get_database_backend(), set_schema);
+        test_db_conn.execute(stmt).await.unwrap();
 
-pub async fn get_test_db_connection(
-) -> impl Future<Output = anyhow::Result<sea_orm::DatabaseConnection>> {
-    let env = setup("data").await.unwrap();
-    let db_url = create_test_db(&env, "test_remove_event").await.unwrap();
-    get_sea_orm_connection(
-        db_url,
-        vec![
-            "create.sql".to_owned(),
-            "constraints.sql".to_owned(),
-            "insert.sql".to_owned(),
-        ],
-    )
-}
+        let create_schema = format!("CREATE SCHEMA {};", schema_name);
+        let stmt = Statement::from_string(test_db_conn.get_database_backend(), create_schema);
+        test_db_conn.execute(stmt).await.unwrap();
 
-pub async fn get_sea_orm_connection(
-    connection_string: String,
-    sql_scripts: Vec<String>,
-) -> anyhow::Result<sea_orm::DatabaseConnection> {
-    let mut opt = ConnectOptions::new("postgres://user:password@host/database");
-    opt.max_connections(100);
-    let conn = sea_orm::Database::connect(opt)
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect via SeaORM: {}", e))?;
-
-    let pool = retry_connect(&connection_string).await?;
-
-    for script_path in sql_scripts {
-        execute_sql_file(&pool, &script_path).await?;
-    }
-
-    Ok(conn)
-}
-
-async fn retry_connect(connection_string: &str) -> anyhow::Result<PgPool> {
-    let mut attempts = 0;
-    loop {
-        match PgPoolOptions::new()
-            .max_connections(100)
-            .connect(connection_string)
-            .await
-        {
-            Ok(pool) => return Ok(pool),
-            Err(_e) if attempts < 5 => {
-                attempts += 1;
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
-            Err(e) => return Err(e.into()),
+        run_migrations(&test_db_conn, &schema_name).await.unwrap();
+        Self {
+            conn: test_db_conn,
+            schema_name,
         }
     }
 }
 
-async fn execute_sql_file(pool: &PgPool, script_path: &str) -> anyhow::Result<()> {
-    let sql = fs::read_to_string(script_path)
-        .map_err(|e| anyhow::anyhow!("Failed to read SQL script {}: {}", script_path, e))?;
+impl Drop for TestContext {
+    fn drop(&mut self) {
+        let schema_name = self.schema_name.clone();
+        let conn = self.conn.clone();
 
-    // split script => separate commands
+        tokio::task::spawn(async move {
+            let drop_schema = format!("DROP SCHEMA {} CASCADE;", schema_name);
+            println!("drop_schema: {}", drop_schema);
+            let stmt = Statement::from_string(conn.get_database_backend(), drop_schema);
+            conn.execute(stmt).await.unwrap();
+        });
+    }
+}
+
+pub async fn run_migrations(
+    db: &DatabaseConnection,
+    schema: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let migration_dir = "migrations";
+
+    if let Ok(entries) = fs::read_dir(migration_dir) {
+        let mut migration_files: Vec<_> = entries
+            .filter_map(Result::ok)
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .map(|ext| ext == "sql")
+                    .unwrap_or(false)
+            })
+            .filter(|e| e.file_name().to_str().unwrap().starts_with('0'))
+            .collect();
+
+        migration_files.sort_by_key(|e| e.file_name());
+
+        for entry in migration_files {
+            let sql_content = fs::read_to_string(entry.path())?;
+            execute_sql_file(&db, &sql_content, schema).await.unwrap();
+        }
+    }
+
+    static_table_loader::load_roles_from_csv(db, schema, "data/roles.csv")
+        .await
+        .unwrap();
+    static_table_loader::load_event_statuses_from_csv(db, schema, "data/event_statuses.csv")
+        .await
+        .unwrap();
+    static_table_loader::load_categories_from_csv(db, schema, "data/categories.csv")
+        .await
+        .unwrap();
+
+    Ok(())
+}
+
+async fn execute_sql_file(
+    conn: &DatabaseConnection,
+    sql: &str,
+    schema: &str,
+) -> anyhow::Result<()> {
+    // let sql = fs::read_to_string(script_path)
+    //     .map_err(|e| anyhow::anyhow!("Failed to read SQL script {}: {}", script_path, e))?;
+
+    // splitting script to separate commands
     let commands = sql.split(';').map(|s| s.trim()).filter(|s| !s.is_empty());
 
     for command in commands {
@@ -124,14 +132,19 @@ async fn execute_sql_file(pool: &PgPool, script_path: &str) -> anyhow::Result<()
             continue;
         }
 
-        sea_orm::sqlx::query(command)
-            .execute(pool)
+        let command_schemed = TABLE_PATTERN
+            .replace_all(command, |caps: &regex::Captures| {
+                format!("{} {}.", &caps[1], schema)
+            })
+            .to_string();
+
+        sea_orm::sqlx::query(&command_schemed)
+            .execute(conn.get_postgres_connection_pool())
             .await
             .map_err(|e| {
                 anyhow::anyhow!(
-                    "Failed to execute command in {}:\n{}\nError: {}",
-                    script_path,
-                    command,
+                    "Failed to execute command:\n{}\nError: {}",
+                    command_schemed,
                     e
                 )
             })?;
@@ -139,3 +152,33 @@ async fn execute_sql_file(pool: &PgPool, script_path: &str) -> anyhow::Result<()
 
     Ok(())
 }
+
+// pub async fn get_sea_orm_connection(
+//     connection_string: String,
+//     _sql_scripts: Vec<String>,
+// ) -> anyhow::Result<sea_orm::DatabaseConnection> {
+//     let conn = retry_connect(&connection_string).await?;
+//     // for script_path in sql_scripts {
+//     //     execute_sql_file(&conn, &script_path).await?;
+//     // }
+//     Ok(conn)
+// }
+
+// async fn retry_connect(connection_string: &str) -> anyhow::Result<sea_orm::DatabaseConnection> {
+//     let mut attempts = 0;
+//     loop {
+//         let mut opt = ConnectOptions::new(connection_string);
+//         opt.max_connections(100);
+//         match sea_orm::Database::connect(opt)
+//             .await
+//             .map_err(|e| anyhow::anyhow!("Failed to connect via SeaORM: {}", e))
+//         {
+//             Ok(conn) => return Ok(conn),
+//             Err(_e) if attempts < 5 => {
+//                 attempts += 1;
+//                 tokio::time::sleep(Duration::from_secs(1)).await;
+//             }
+//             Err(e) => return Err(e.into()),
+//         }
+//     }
+// }

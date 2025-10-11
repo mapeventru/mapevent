@@ -9,6 +9,7 @@ use domain::entities::identifiers::UserID;
 use domain::entities::phone::Phone;
 use domain::entities::tg_account::TgAccount;
 use domain::repositories::user_repository::UserRepository;
+
 use sea_orm::prelude::*;
 use sea_orm::ActiveValue::Set;
 use sea_orm::QueryFilter;
@@ -35,7 +36,10 @@ impl SeaormUserRepository {
 
 #[async_trait]
 impl UserRepository<i32> for SeaormUserRepository {
-    async fn find_by_id(&self, id: UserID<i32>) -> Result<Option<User>, Box<dyn Error>> {
+    async fn find_by_id(
+        &self,
+        id: UserID<i32>,
+    ) -> Result<Option<User>, Box<dyn Error + Send + Sync>> {
         let find_result: Option<users::Model> =
             Users::find_by_id(*id.inner()).one(&self.db).await?;
         if let Some(db_user) = find_result {
@@ -53,7 +57,7 @@ impl UserRepository<i32> for SeaormUserRepository {
         Ok(None)
     }
 
-    async fn find_all(&self) -> Result<Vec<User>, Box<dyn Error>> {
+    async fn find_all(&self) -> Result<Vec<User>, Box<dyn Error + Send + Sync>> {
         let db_users: Vec<users::Model> = Users::find().all(&self.db).await?;
         let mut users = Vec::<User>::new();
         for db_user in db_users {
@@ -74,7 +78,7 @@ impl UserRepository<i32> for SeaormUserRepository {
     async fn create(
         &self,
         user_creation_data: UserCreationData,
-    ) -> Result<UserID<i32>, Box<dyn Error>> {
+    ) -> Result<UserID<i32>, Box<dyn Error + Send + Sync>> {
         let new_user_active_model = UserActiveModel {
             role_id: Set(user_creation_data.role.to_int() as i32),
             first_name: Set(user_creation_data.first_name.0),
@@ -84,11 +88,15 @@ impl UserRepository<i32> for SeaormUserRepository {
             tg_account: Set(user_creation_data.tg_account.0),
             ..Default::default()
         };
+        // UserActiveModel::new();
         let created_user = new_user_active_model.insert(&self.db).await?;
         Ok(created_user.id.into())
     }
 
-    async fn update<'a>(&self, user: &'a User) -> Result<UserID<i32>, Box<dyn Error>> {
+    async fn update<'a>(
+        &self,
+        user: &'a User,
+    ) -> Result<UserID<i32>, Box<dyn Error + Send + Sync>> {
         let updated_user_active_model = UserActiveModel {
             id: Set(*user.get_id().inner()),
             role_id: Set(user.get_role().to_int() as i32),
@@ -103,12 +111,18 @@ impl UserRepository<i32> for SeaormUserRepository {
         Ok(updated_user.id.into())
     }
 
-    async fn delete(&self, user_id: UserID<i32>) -> Result<UserID<i32>, Box<dyn Error>> {
+    async fn delete(
+        &self,
+        user_id: UserID<i32>,
+    ) -> Result<UserID<i32>, Box<dyn Error + Send + Sync>> {
         Users::delete_by_id(*user_id.inner()).exec(&self.db).await?;
         Ok(user_id)
     }
 
-    async fn find_by_phone(&self, phone: &Phone) -> Result<Option<User>, Box<dyn Error>> {
+    async fn find_by_phone(
+        &self,
+        phone: &Phone,
+    ) -> Result<Option<User>, Box<dyn Error + Send + Sync>> {
         let find_result = Users::find()
             .filter(users::Column::Phone.eq(&phone.0))
             .one(&self.db)
@@ -128,7 +142,10 @@ impl UserRepository<i32> for SeaormUserRepository {
         Ok(None)
     }
 
-    async fn find_by_email(&self, email: &Email) -> Result<Option<User>, Box<dyn Error>> {
+    async fn find_by_email(
+        &self,
+        email: &Email,
+    ) -> Result<Option<User>, Box<dyn Error + Send + Sync>> {
         let find_result = Users::find()
             .filter(users::Column::Email.eq(&email.0))
             .one(&self.db)
@@ -151,7 +168,7 @@ impl UserRepository<i32> for SeaormUserRepository {
     async fn find_by_tg_account(
         &self,
         tg_account: &TgAccount,
-    ) -> Result<Option<User>, Box<dyn Error>> {
+    ) -> Result<Option<User>, Box<dyn Error + Send + Sync>> {
         let find_result = Users::find()
             .filter(users::Column::TgAccount.eq(&tg_account.0))
             .one(&self.db)

@@ -19,7 +19,7 @@ impl SeaormCategoryRepository {
 
 #[async_trait]
 impl CategoryRepository<i32> for SeaormCategoryRepository {
-    async fn get_all_categories(&self) -> Result<Categories<i32>, Box<dyn Error>> {
+    async fn get_all_categories(&self) -> Result<Categories<i32>, Box<dyn Error + Send + Sync>> {
         let found_categories: Vec<categories::Model> = Category::find().all(&self.db).await?;
         let res = found_categories
             .iter()

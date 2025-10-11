@@ -7,9 +7,9 @@ mod unit_tests {
     use application::use_cases::organizer::find_organizer_use_case::FindOrganizerUseCase;
     use domain::entities::identifiers::{Identifier, OrganizerID};
     use domain::repositories::organizer_repository::MockOrganizerRepository;
+    use infrastructure::logging::mock_logger::MockLogger;
 
     use futures::executor::block_on;
-    use infrastructure::logging::mock_logger::MockLogger;
     use uuid::Uuid;
 
     pub fn common_params<ID: Identifier>() -> (Uuid, MockLogger, MockOrganizerRepository<ID>) {
