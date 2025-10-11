@@ -8,6 +8,7 @@ from collections import defaultdict
 
 def use_case_converter(testsuite_groups, match, testcase):
     _, class_name, rest_of_name = match.groups()
+    class_name =  f"unit.{class_name}"
     new_test_name = rest_of_name
     new_testcase = ET.Element("testcase")
     new_testcase.set("name", new_test_name)
@@ -20,50 +21,138 @@ def use_case_converter(testsuite_groups, match, testcase):
     testsuite_groups[class_name].append(new_testcase)
 
 
-def validators_converter():
-    pass
+def integration_test_converter(testsuite_groups, match, testcase):
+    """Converter for integration tests"""
+    test_type="integration"
+    _, test_module, test_name = match.groups()
+    class_name = f"{test_type}.{test_module}"
+    
+    new_testcase = ET.Element("testcase")
+    new_testcase.set("name", test_name)
+    new_testcase.set("classname", class_name)
+    
+    for attr_name, attr_value in testcase.attrib.items():
+        if attr_name not in ["name", "classname"]:
+            new_testcase.set(attr_name, attr_value)
+    
+    for child in testcase:
+        new_testcase.append(child)
+    
+    testsuite_groups[class_name].append(new_testcase)
 
 
-def entities_converter():
-    pass
+def e2e_test_converter(testsuite_groups, match, testcase):
+    """Converter for end-to-end tests"""
+    test_feature, test_name = match.groups()
+    test_type="e2e"
+    class_name = f"{test_type}.{test_feature}"
+    
+    new_testcase = ET.Element("testcase")
+    new_testcase.set("name", test_name)
+    new_testcase.set("classname", class_name)
+    
+    for attr_name, attr_value in testcase.attrib.items():
+        if attr_name not in ["name", "classname"]:
+            new_testcase.set(attr_name, attr_value)
+    
+    for child in testcase:
+        new_testcase.append(child)
+    
+    testsuite_groups[class_name].append(new_testcase)
 
 
 def convert_junit_xml(input_file, output_file):
-    #                      unit::use_cases::ad_agent_request_use_cases::unit_tests::test_create_ad_agent_request_incorrect_user_id
-    #                      unit::entities::coordinates::unit_tests::test_haversine_1_degree_latitude
-    #                      unit::validators::tg_validator::unit_tests::test_valid_emails
-    #                      unit::validators::user_name_validator::unit_tests::test_invalid_names
-    matches_converters = [(r'^([^:]+)::use_cases::(.+?)_use_cases::unit_tests::(.+)$', use_case_converter), 
-                          (r'^([^:]+)::validators::(.+?)_validator::unit_tests::(.+)$', use_case_converter), 
-                          (r'^([^:]+)::entities::([^:]+)::unit_tests::(.+)$', use_case_converter)]
+    matches_converters = [
+        # Unit tests
+        (r'^([^:]+)::use_cases::(.+?)_use_cases::unit_tests::(.+)$', use_case_converter), 
+        (r'^([^:]+)::validators::(.+?)_validator::unit_tests::(.+)$', use_case_converter), 
+        (r'^([^:]+)::entities::([^:]+)::unit_tests::(.+)$', use_case_converter),
+        
+        # Integration tests
+        (r'^([^:]+)::use_cases::(.+?)_use_cases::integration_tests::(.+)$', integration_test_converter),
+        # (r'^integration::([^:]+)::(.+)$', integration_test_converter),
+        # (r'^integration_tests::([^:]+)::(.+)$', integration_test_converter),
+        
+        # E2E tests  
+        (r'^e2e::([^:]+)::(.+)$', e2e_test_converter),
+        (r'^e2e_tests::([^:]+)::(.+)$', e2e_test_converter),
+        
+        # Fallback pattern
+        (r'^([^:]+)::([^:]+)::(.+)$', use_case_converter),
+    ]
+    
     try:
         tree = ET.parse(input_file)
         root = tree.getroot()
+        
+        if root.tag == 'testsuites':
+            testsuites = root.findall('testsuite')
+        else:
+            testsuites = [root] if root.tag == 'testsuite' else root.findall('testsuite')
+        
         testsuites_attrib = root.attrib.copy()
         new_root = ET.Element("testsuites", testsuites_attrib)
         testsuite_groups = defaultdict(list)
-        for testsuite in root.findall(".//testsuite"):
-            for testcase in testsuite.findall(".//testcase"):
+        
+        total_tests = 0
+        total_failures = 0
+        total_errors = 0
+        total_disabled = 0
+        
+        for testsuite in testsuites:
+            for testcase in testsuite.findall("testcase"):
                 original_name = testcase.get("name", "")
-                for (match_format, converter) in matches_converters:
+                converted = False
+                
+                for match_format, converter in matches_converters:
                     match = re.match(match_format, original_name)
-                    if not match:
-                        continue
-                    converter(testsuite_groups, match, testcase)
-                    break
+
+                    if match:
+                        converter(testsuite_groups, match, testcase)
+                        converted = True
+                        break
+                
+                if not converted:
+                    print("Not converted:", testcase)
+                    class_name = testcase.get("classname", "Unknown")
+                    new_testcase = ET.Element("testcase")
+                    new_testcase.set("name", original_name)
+                    new_testcase.set("classname", class_name)
+                    for attr_name, attr_value in testcase.attrib.items():
+                        if attr_name not in ["name", "classname"]:
+                            new_testcase.set(attr_name, attr_value)
+                    for child in testcase:
+                        new_testcase.append(child)
+                    testsuite_groups[class_name].append(new_testcase)
+        
         testsuite_items = sorted(list(testsuite_groups.items()), key=lambda e: e[0])
         for class_name, testcases in testsuite_items:
             testsuite = ET.Element("testsuite")
             testsuite.set("name", class_name)
             testsuite.set("tests", str(len(testcases)))
-            testsuite.set("disabled", "0")
-            testsuite.set("errors", "0")
-            testsuite.set("failures", "0")
+            
+            failures = sum(1 for tc in testcases if tc.find('failure') is not None)
+            errors = sum(1 for tc in testcases if tc.find('error') is not None)
+            disabled = sum(1 for tc in testcases if tc.get('status') == 'disabled' or 'skip' in tc.attrib.get('status', '').lower())
+            
+            testsuite.set("failures", str(failures))
+            testsuite.set("errors", str(errors))
+            testsuite.set("disabled", str(disabled))
+            
+            total_tests += len(testcases)
+            total_failures += failures
+            total_errors += errors
+            total_disabled += disabled
+            
             for testcase in testcases:
                 testsuite.append(testcase)
             new_root.append(testsuite)
-        total_tests = sum(len(testcases) for testcases in testsuite_groups.values())
+        
         new_root.set("tests", str(total_tests))
+        new_root.set("failures", str(total_failures))
+        new_root.set("errors", str(total_errors))
+        new_root.set("disabled", str(total_disabled))
+        
         tree = ET.ElementTree(new_root)
 
         from xml.dom import minidom
@@ -76,6 +165,9 @@ def convert_junit_xml(input_file, output_file):
         print(f"Conversion complete. Output saved to: {output_file}")
         print(f"Total testsuites created: {len(testsuite_groups)}")
         print(f"Total tests: {total_tests}")
+        print(f"Total failures: {total_failures}")
+        print(f"Total errors: {total_errors}")
+        print(f"Total disabled: {total_disabled}")
         
     except ET.ParseError as e:
         print(f"Error parsing XML file: {e}")
@@ -83,6 +175,7 @@ def convert_junit_xml(input_file, output_file):
     except Exception as e:
         print(f"Error: {e}")
         sys.exit(1)
+
 
 def main():
     if len(sys.argv) < 2:
@@ -94,6 +187,7 @@ def main():
     output_file = sys.argv[2] if len(sys.argv) > 2 else f"converted_{input_file}"
     
     convert_junit_xml(input_file, output_file)
+
 
 if __name__ == "__main__":
     main()
