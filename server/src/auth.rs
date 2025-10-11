@@ -1,4 +1,3 @@
-// src/auth.rs
 use crate::jwt::JWTService;
 use crate::tg_bot::TelegramOTPService;
 use serde::{Deserialize, Serialize};
@@ -8,7 +7,7 @@ use tokio::sync::RwLock;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LoginRequest {
-    pub username: String, // Changed from chat_id to username
+    pub username: String,
     pub otp_code: String,
 }
 
@@ -20,8 +19,8 @@ pub struct LoginResponse {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct OTPRequest {
-    pub username: String, // Changed from chat_id to username
-    pub user_id: String,
+    pub username: String,
+    pub user_id: i32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -34,28 +33,28 @@ pub struct OTPResponse {
 pub struct AuthService {
     jwt_service: Arc<JWTService>,
     telegram_service: Arc<TelegramOTPService>,
-    users: Arc<RwLock<HashMap<String, User>>>,
+    users: Arc<RwLock<HashMap<i32, User>>>,
 }
 
 #[derive(Clone)]
 struct User {
-    pub id: String,
+    pub id: i32,
     pub username: String,
-    pub telegram_username: Option<String>, // Store Telegram username instead of chat_id
+    pub telegram_username: Option<String>,
 }
 
 impl AuthService {
     pub fn new(jwt_service: JWTService, telegram_service: TelegramOTPService) -> Self {
-        let mut users = HashMap::new();
-        // Add some sample users
-        users.insert(
-            "user1".to_string(),
-            User {
-                id: "user1".to_string(),
-                username: "noojeetso".to_string(),
-                telegram_username: Some("noojeetso".to_string()), // Replace with actual Telegram usernames
-            },
-        );
+        let users = HashMap::new();
+        // // Add some sample users
+        // users.insert(
+        //     "user1".to_string(),
+        //     User {
+        //         id: "user1".to_string(),
+        //         username: "noojeetso".to_string(),
+        //         telegram_username: Some("noojeetso".to_string()),
+        //     },
+        // );
 
         Self {
             jwt_service: Arc::new(jwt_service),
@@ -67,12 +66,11 @@ impl AuthService {
     pub async fn request_otp(
         &self,
         username: &str,
-        user_id: &str,
+        user_id: i32,
     ) -> Result<OTPResponse, Box<dyn std::error::Error>> {
         let users = self.users.read().await;
 
-        if let Some(user) = users.get(user_id) {
-            // Check if the provided username matches the user's registered Telegram username
+        if let Some(user) = users.get(&user_id) {
             if let Some(registered_tg_username) = &user.telegram_username {
                 if registered_tg_username != username {
                     return Ok(OTPResponse {
@@ -123,17 +121,15 @@ impl AuthService {
     pub fn verify_token(&self, token: &str) -> Result<String, crate::jwt::JWTError> {
         self.jwt_service.extract_user_id_from_token(token)
     }
-
-    // Helper method to add users (for testing/demo)
     pub async fn add_user(
         &self,
-        user_id: String,
+        user_id: i32,
         username: String,
         telegram_username: Option<String>,
     ) {
         let mut users = self.users.write().await;
         users.insert(
-            user_id.clone(),
+            user_id,
             User {
                 id: user_id,
                 username,
@@ -142,12 +138,12 @@ impl AuthService {
         );
     }
 
-    // Method to get user by Telegram username
-    pub async fn get_user_by_telegram_username(&self, telegram_username: &str) -> Option<User> {
-        let users = self.users.read().await;
-        users
-            .values()
-            .find(|user| user.telegram_username.as_ref() == Some(&telegram_username.to_string()))
-            .cloned()
-    }
+    // // Method to get user by Telegram username
+    // pub async fn get_user_by_telegram_username(&self, telegram_username: &str) -> Option<User> {
+    //     let users = self.users.read().await;
+    //     users
+    //         .values()
+    //         .find(|user| user.telegram_username.as_ref() == Some(&telegram_username.to_string()))
+    //         .cloned()
+    // }
 }

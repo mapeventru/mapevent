@@ -38,8 +38,12 @@ pub async fn get_search_path(db: &DatabaseConnection) -> Result<String, DbErr> {
 
 impl TestContext {
     pub async fn new() -> Self {
-        // let test_db_url = env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL var must be set");
-        let test_db_url = "postgres://test_user:test_password@localhost:5432/test_db";
+        dotenv::dotenv().ok();
+        let db_host = std::env::var("DATABASE_HOST").expect("DATABASE_HOST var must be set");
+        let test_db_url = format!(
+            "postgres://test_user:test_password@{}:5432/test_db",
+            db_host
+        );
         let schema_name = format!("test_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
         // println!("schema_name: {}", schema_name);
 
@@ -99,7 +103,7 @@ pub async fn run_migrations(
 
         for entry in migration_files {
             let sql_content = fs::read_to_string(entry.path())?;
-            execute_sql_file(&db, &sql_content, schema).await.unwrap();
+            execute_sql_file(db, &sql_content, schema).await.unwrap();
         }
     }
 

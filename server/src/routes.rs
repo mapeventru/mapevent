@@ -168,7 +168,7 @@ pub async fn request_otp(
 ) -> impl IntoResponse {
     match app_state
         .auth_service
-        .request_otp(&payload.username, &payload.user_id)
+        .request_otp(&payload.username, payload.user_id)
         .await
     {
         Ok(response) => (StatusCode::OK, Json(response)),

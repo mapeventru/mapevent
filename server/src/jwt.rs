@@ -1,4 +1,4 @@
-// use chrono;
+use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -41,8 +41,8 @@ impl JWTService {
     }
 
     pub fn generate_token(&self, user_id: &str) -> Result<String, JWTError> {
-        let now = chrono::Utc::now();
-        let exp = now + chrono::Duration::hours(24); // 24 hours expiration
+        let now = Utc::now();
+        let exp = now + Duration::hours(24); // 24 hours expiration
 
         let claims = Claims {
             sub: user_id.to_string(),

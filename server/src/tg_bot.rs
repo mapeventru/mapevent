@@ -1,15 +1,15 @@
-// src/telegram.rs
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
-use teloxide::{prelude::*, utils::command::BotCommands};
+use teloxide::prelude::*; // utils::command::BotCommands};
 use tokio::sync::RwLock;
 
 #[derive(Clone)]
 pub struct TelegramOTPService {
     bot: Bot,
-    pending_otps: Arc<RwLock<HashMap<String, PendingOTP>>>, // username -> OTP data
-    user_chat_mapping: Arc<RwLock<HashMap<String, i64>>>,   // username -> chat_id
+    pending_otps: Arc<RwLock<HashMap<String, PendingOTP>>>,
+    user_chat_mapping: Arc<RwLock<HashMap<String, i64>>>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -38,25 +38,19 @@ impl TelegramOTPService {
         }
     }
 
-    // Method to resolve username to chat_id using Telegram Bot API
     pub async fn resolve_username_to_chat_id(
         &self,
         username: &str,
     ) -> Result<i64, Box<dyn std::error::Error>> {
-        // Remove @ if present
         let username = username.trim_start_matches('@');
 
-        // Try to get chat_id from our mapping first
         if let Some(&chat_id) = self.user_chat_mapping.read().await.get(username) {
             return Ok(chat_id);
         }
 
-        // If not found, we need the user to start the bot first
-        // For now, we'll return an error - in production you'd have a different flow
         Err("User chat_id not found. User must start the bot first.".into())
     }
 
-    // Store chat_id when user starts the bot
     pub async fn register_user_chat_id(&self, username: &str, chat_id: i64) {
         let username = username.trim_start_matches('@').to_lowercase();
         self.user_chat_mapping
@@ -65,7 +59,6 @@ impl TelegramOTPService {
             .insert(username, chat_id);
     }
 
-    // Get chat_id by username
     pub async fn get_chat_id_by_username(&self, username: &str) -> Option<i64> {
         let username = username.trim_start_matches('@').to_lowercase();
         self.user_chat_mapping.read().await.get(&username).copied()
@@ -74,29 +67,26 @@ impl TelegramOTPService {
     pub async fn send_otp(
         &self,
         username: &str,
-        user_id: &str,
+        user_id: i32,
     ) -> Result<String, Box<dyn std::error::Error>> {
         let username = username.trim_start_matches('@').to_lowercase();
         let otp_code = Self::generate_otp();
 
-        // Get chat_id from mapping
         let chat_id = self
             .get_chat_id_by_username(&username)
             .await
             .ok_or_else(|| format!("No chat_id found for username: {}", username))?;
 
         let message = format!(
-            "🔐 Your login OTP code is: `{}`\n\nThis code will expire in 5 minutes\\.",
+            "Your login OTP code is: `{}`\n\nThis code will expire in 5 minutes\\.",
             otp_code
         );
 
-        // Send OTP via Telegram with markdown formatting
         self.bot
             .send_message(ChatId(chat_id), &message)
             .parse_mode(teloxide::types::ParseMode::MarkdownV2)
             .await?;
 
-        // Store OTP with username as key
         let pending_otp = PendingOTP {
             user_id: user_id.to_string(),
             username: username.clone(),
@@ -121,7 +111,6 @@ impl TelegramOTPService {
         let mut pending_otps = self.pending_otps.write().await;
 
         if let Some(pending_otp) = pending_otps.get(&username) {
-            // Check if OTP is expired (5 minutes)
             let now = chrono::Utc::now();
             let duration = now - pending_otp.created_at;
 
@@ -140,7 +129,6 @@ impl TelegramOTPService {
         Ok(None)
     }
 
-    // Method to handle bot start command and register user
     pub async fn handle_bot_start(&self, msg: &Message) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(user) = &msg.from {
             let chat_id = msg.chat.id.0;
@@ -149,7 +137,7 @@ impl TelegramOTPService {
                 self.register_user_chat_id(username, chat_id).await;
 
                 let welcome_message = format!(
-                    "👋 Welcome, {}! \n\nYour account has been linked for OTP authentication.\n\nYou can now use your username (@{}) to request login codes.",
+                    "Welcome, {}! \n\nYou can now use your username (@{}) to request OTP codes.",
                     user.first_name, username
                 );
 
@@ -167,14 +155,13 @@ impl TelegramOTPService {
         Ok(())
     }
 
-    // Start the bot to listen for messages
     pub async fn start_bot_listener(self) {
         let bot = self.bot.clone();
         let service = self.clone();
 
         tokio::spawn(async move {
             let handler = Update::filter_message().endpoint(
-                |bot: Bot, msg: Message, service: TelegramOTPService| async move {
+                |_bot: Bot, msg: Message, service: TelegramOTPService| async move {
                     if let Some(text) = msg.text() {
                         if text == "/start" {
                             if let Err(e) = service.handle_bot_start(&msg).await {
@@ -196,8 +183,7 @@ impl TelegramOTPService {
     }
 
     fn generate_otp() -> String {
-        use rand::Rng;
-        let mut rng = rand::thread_rng();
-        format!("{:04}", rng.gen_range(0..10000))
+        let mut rng = rand::rng();
+        format!("{:04}", rng.random_range(0..10000))
     }
 }

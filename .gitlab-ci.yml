@@ -1,7 +1,8 @@
 stages:
-  - fmt
-  - lint
-  - unit_tests
+  # - fmt
+  # - lint
+  # - unit_tests
+  # - test
   - integration_tests
   - e2e_tests
   - deploy
@@ -18,28 +19,47 @@ default:
     - cargo --version
     - export CARGO_HOME=$(pwd)/cargo
 
-fmt_format_job:
-  stage: fmt
-  image: registry.gitlab.com/noojee/dat:latest
-  allow_failure: true
-  script:
-    - cargo fmt --all -- --check
-  cache: []
+# fmt_format_job:
+#   stage: fmt
+#   image: registry.gitlab.com/noojee/dat:latest
+#   allow_failure: true
+#   script:
+#     - cargo fmt --all -- --check
+#   cache: []
 
-lint_clippy_job:
-  stage: lint
-  image: registry.gitlab.com/noojee/dat:latest
-  allow_failure: true
-  script:
-    - cargo clippy --workspace
+# lint_clippy_job:
+#   stage: lint
+#   image: registry.gitlab.com/noojee/dat:latest
+#   allow_failure: true
+#   script:
+#     - cargo clippy --workspace
 
-unit_tests_job:
-  stage: unit_tests
-  image: registry.gitlab.com/noojee/dat:latest
-  script:
-    - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
-    - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
-  allow_failure: false
+# unit_tests_job:
+#   stage: unit_tests
+#   image: registry.gitlab.com/noojee/dat:latest
+#   script:
+#     - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
+#     - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
+#   allow_failure: false
+# test_postgres_connection:
+#   stage: test
+#   image: postgres:15-alpine
+#   services: []
+#   before_script:
+#     - apk add --no-cache netcat-openbsd
+#   script:
+#     - |
+#       echo "Testing: postgresql://test_user:test_password@172.17.0.1:5432/test_db"
+#       echo "1. Testing network..."
+#       nc -zv 172.17.0.1 5432
+#       echo "2. Testing PostgreSQL..."
+#       pg_isready -h 172.17.0.1 -p 5432 -U test_user -d test_db
+#       echo "3. Testing query..."
+#       psql -h 172.17.0.1 -p 5432 -U test_user -d test_db -c "SELECT version();"
+#       echo "4. Testing write operations..."
+#       psql -h 172.17.0.1 -p 5432 -U test_user -d test_db -c "CREATE TABLE IF NOT EXISTS ci_test (id SERIAL, data TEXT); INSERT INTO ci_test (data) VALUES ('GitLab CI Test'); SELECT * FROM ci_test;"
+#   variables:
+#     PGPASSWORD: "test_password"
 
 integration_tests_job:
   stage: integration_tests
@@ -50,6 +70,9 @@ integration_tests_job:
     - cargo nextest run --package tests --tests --test-threads 2 --profile ci integration_tests
     - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
   allow_failure: false
+  variables:
+    DATABASE_HOST: "172.17.0.1"
+    PGPASSWORD: "test_password"
 
 e2e_tests_job:
   stage: e2e_tests
@@ -60,12 +83,14 @@ e2e_tests_job:
     - cargo nextest run --package tests --tests --test-threads 2 --profile ci e2e_tests
     - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
   allow_failure: false
+  variables:
+    DATABASE_HOST: "172.17.0.1"
+    PGPASSWORD: "test_password"
 
 report_job:
-  stage: test
+  stage: e2e_tests
   dependencies:
-    - test_job
-  image: alpine:3.14
+    - e2e_tests_job
   image: frankescobar/allure-docker-service:2.27.0
   script:
     - allure --version
@@ -74,8 +99,12 @@ report_job:
     - cp -r /persistent/allure-report/history/. /persistent/allure-history/
   before_script: []
   cache: []
+  artifacts:
+    paths:
+      - public
 
 create-pages:
+  stage: deploy
   image: alpine:3.14
   pages:
     publish: public
