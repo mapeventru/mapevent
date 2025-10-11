@@ -1,7 +1,9 @@
 stages:
   - fmt
   - lint
-  - test
+  - unit_tests
+  - integration_tests
+  - e2e_tests
   - deploy
 
 cache:
@@ -31,11 +33,31 @@ lint_clippy_job:
   script:
     - cargo clippy --workspace
 
-test_job:
-  stage: test
+unit_tests_job:
+  stage: unit_tests
   image: registry.gitlab.com/noojee/dat:latest
   script:
     - cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
+    - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
+  allow_failure: false
+
+integration_tests_job:
+  stage: integration_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  variables:
+    DATABASE_URL: "postgresql://test_user:test_password@172.17.0.1:5432/test_db"
+  script:
+    - cargo nextest run --package tests --tests --test-threads 2 --profile ci integration_tests
+    - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
+  allow_failure: false
+
+e2e_tests_job:
+  stage: e2e_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  variables:
+    DATABASE_URL: "postgresql://test_user:test_password@172.17.0.1:5432/test_db"
+  script:
+    - cargo nextest run --package tests --tests --test-threads 2 --profile ci e2e_tests
     - mv /builds/noojee/dat/target/nextest/ci/junit.xml /persistent/allure-results/junit.xml
   allow_failure: false
 
