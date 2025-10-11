@@ -5,6 +5,7 @@ stages:
   # - test
   # - integration_tests
   # - e2e_tests
+  - report
   - deploy
 
 cache:
@@ -89,9 +90,7 @@ default:
 #     PGPASSWORD: "test_password"
 
 report_job:
-  stage: e2e_tests
-  dependencies:
-    - e2e_tests_job
+  stage: report
   image: frankescobar/allure-docker-service:2.27.0
   script:
     - allure --version
