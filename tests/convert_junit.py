@@ -97,6 +97,7 @@ def convert_junit_xml(input_file, output_file):
         total_tests = 0
         total_failures = 0
         total_errors = 0
+        total_skipped = 0
         total_disabled = 0
         
         for testsuite in testsuites:
@@ -133,15 +134,18 @@ def convert_junit_xml(input_file, output_file):
             
             failures = sum(1 for tc in testcases if tc.find('failure') is not None)
             errors = sum(1 for tc in testcases if tc.find('error') is not None)
+            skipped = sum(1 for tc in testcases if tc.find('skipped') is not None)
             disabled = sum(1 for tc in testcases if tc.get('status') == 'disabled' or 'skip' in tc.attrib.get('status', '').lower())
             
             testsuite.set("failures", str(failures))
             testsuite.set("errors", str(errors))
+            testsuite.set("skipped", str(skipped))
             testsuite.set("disabled", str(disabled))
             
             total_tests += len(testcases)
             total_failures += failures
             total_errors += errors
+            total_skipped += skipped
             total_disabled += disabled
             
             for testcase in testcases:
@@ -151,6 +155,7 @@ def convert_junit_xml(input_file, output_file):
         new_root.set("tests", str(total_tests))
         new_root.set("failures", str(total_failures))
         new_root.set("errors", str(total_errors))
+        new_root.set("skipped", str(total_skipped))
         new_root.set("disabled", str(total_disabled))
         
         tree = ET.ElementTree(new_root)
@@ -167,6 +172,7 @@ def convert_junit_xml(input_file, output_file):
         print(f"Total tests: {total_tests}")
         print(f"Total failures: {total_failures}")
         print(f"Total errors: {total_errors}")
+        print(f"Total skipped: {total_skipped}")
         print(f"Total disabled: {total_disabled}")
         
     except ET.ParseError as e:

@@ -13,7 +13,7 @@ stages:
       - cargo/registry/index/
       - cargo/registry/cache/
       - target/
-    policy: pull-push
+    policy: pull
 
 # fmt_format_job:
 #   stage: fmt
@@ -77,9 +77,12 @@ integration_tests_job_on_failure:
   image: registry.gitlab.com/noojee/dat:latest
   script:
       - |
+        mkdir -p target/nextest/ci
         cargo nextest list --package tests --tests integration_tests --message-format json > target/nextest/ci/skipped.json
         python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_integration.xml
         exit 1
+  cache:
+    <<: *rust_cache
   artifacts:
     when: always
     paths:
@@ -113,9 +116,12 @@ e2e_tests_job_on_failure:
   image: registry.gitlab.com/noojee/dat:latest
   script:
       - |
+        mkdir -p target/nextest/ci
         cargo nextest list --package tests --tests e2e_tests --message-format json > target/nextest/ci/skipped.json
         python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_e2e.xml
         exit 1
+  cache:
+    <<: *rust_cache
   artifacts:
     when: always
     paths:
