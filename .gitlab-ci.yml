@@ -42,7 +42,7 @@ unit_tests_job:
   script:
     - |
       cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
-      mv target/nextest/ci/unit/junit.xml target/nextest/ci/junit_unit.xml
+      mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
   cache:
     <<: *rust_cache
   artifacts:
