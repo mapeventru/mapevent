@@ -1,11 +1,17 @@
 use crate::jwt::JWTService;
 use crate::tg_bot::TelegramOTPService;
+use application::use_cases::interfaces::AbstractUseCase;
+use application::use_cases::user::create_user_use_case::CreateUserUseCase;
 use application::use_cases::user::find_user_by_tg_account_use_case::FindUserByTgAccountUseCase;
+use domain::dto::requests::user::UserCreationRequest;
+use domain::entities::tg_account::TgAccount;
 use infrastructure::logging::mock_logger::MockLogger;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
+use tracing::debug;
+use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LoginRequest {
@@ -16,13 +22,13 @@ pub struct LoginRequest {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LoginResponse {
     pub token: String,
-    pub user_id: String,
+    pub user_id: i32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct OTPRequest {
     pub username: String,
-    pub user_id: i32,
+    pub user_id: Option<i32>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -69,9 +75,51 @@ impl AuthService {
         &self,
         username: &str,
         user_id: i32,
+        user_repo: std::sync::Arc<
+            tokio::sync::RwLock<
+                infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
+            >,
+        >,
+        request_id: Uuid,
     ) -> Result<OTPResponse, Box<dyn std::error::Error>> {
-        let users = self.users.read().await;
+        // let users = self.users.read().await;
+        let repo = &*user_repo.write().await;
+        let use_case = FindUserByTgAccountUseCase::new(repo, &MockLogger);
 
+        debug!("username: {}", username);
+        let tg_account = TgAccount::new(username)?;
+        let res = use_case.execute(request_id, tg_account).await;
+        let id = match res {
+            Ok(user_option) => match user_option {
+                Some(user) => *user.get_id().inner(),
+                None => {
+                    let use_case = CreateUserUseCase::new(repo, &MockLogger);
+                    let user_creation_request = UserCreationRequest::new(
+                        username.to_owned(),
+                        username.to_owned(),
+                        None,
+                        None,
+                        username.to_owned(),
+                    );
+                    let creation_result = use_case.execute(request_id, user_creation_request).await;
+                    let new_id = match creation_result {
+                        Ok(new_id) => new_id,
+                        Err(e) => return Err(Box::new(e)),
+                    };
+                    *new_id.inner()
+                }
+            },
+            Err(e) => return Err(Box::new(e)),
+        };
+        let mut users = self.users.write().await;
+        users.insert(
+            id,
+            User {
+                id,
+                username: username.to_string(),
+                telegram_username: Some(username.to_string()),
+            },
+        );
         if let Some(user) = users.get(&user_id) {
             if let Some(registered_tg_username) = &user.telegram_username {
                 if registered_tg_username != username {
@@ -109,18 +157,9 @@ impl AuthService {
         &self,
         username: &str,
         otp_code: &str,
-        user_repo: std::sync::Arc<
-            tokio::sync::RwLock<
-                infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
-            >,
-        >,
     ) -> Result<Option<LoginResponse>, Box<dyn std::error::Error>> {
-        // User
-        let repo = &*user_repo.write().await;
-        let use_case = FindUserByTgAccountUseCase::new(repo, &MockLogger);
-
         match self.telegram_service.verify_otp(username, otp_code).await {
-            Ok(Some(user_id)) => match self.jwt_service.generate_token(&user_id) {
+            Ok(Some(user_id)) => match self.jwt_service.generate_token(user_id) {
                 Ok(token) => Ok(Some(LoginResponse { token, user_id })),
                 Err(_) => Ok(None),
             },

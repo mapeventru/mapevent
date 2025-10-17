@@ -14,7 +14,7 @@ pub struct TelegramOTPService {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct PendingOTP {
-    pub user_id: String,
+    pub user_id: i32,
     pub username: String,
     pub otp_code: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
@@ -88,7 +88,7 @@ impl TelegramOTPService {
             .await?;
 
         let pending_otp = PendingOTP {
-            user_id: user_id.to_string(),
+            user_id,
             username: username.clone(),
             otp_code: otp_code.clone(),
             created_at: chrono::Utc::now(),
@@ -106,7 +106,7 @@ impl TelegramOTPService {
         &self,
         username: &str,
         otp_code: &str,
-    ) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    ) -> Result<Option<i32>, Box<dyn std::error::Error>> {
         let username = username.trim_start_matches('@').to_lowercase();
         let mut pending_otps = self.pending_otps.write().await;
 

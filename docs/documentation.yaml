@@ -4,7 +4,8 @@ info:
   description: API for Users, Organizers, Locations, Events, Subscriptions
   version: 1.0.0
 servers:
-  - url: http://localhost:3000/api
+  - url: http://localhost:3000/api/v1
+    description: Test server
   - url: https://mapevent.ru/api
     description: Public server
 
@@ -33,9 +34,9 @@ paths:
   #       '400':
   #         description: Invalid input
   
-  /request-otp:
+  /register:
     post:
-      summary: Request one-time password
+      summary: Acquire OTP
       tags:
         - Auth
       requestBody:
@@ -44,10 +45,10 @@ paths:
           application/json:
               schema:
                 type: object
+                required:
+                  - username
                 properties:
-                  chat_id:
-                    type: integer
-                  user_id:
+                  username:
                     type: string
       responses:
         '200':
@@ -55,7 +56,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserResponse'
+                type: object
+                properties:
+                  user_id:
+                    type: integer
     
   /login:
     post:
@@ -69,37 +73,25 @@ paths:
               schema:
                 type: object
                 properties:
-                  chat_id:
-                    type: integer
+                  username:
+                    type: string
                   otp_code:
                     type: string
       responses:
         '200':
           description: Got JWT
-          content:
-            application/json:
+          headers:
+            X-Auth-Token: # Example custom header name
+              description: JWT token for subsequent requests
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
+                type: string
+                format: jwt
         '401':
           description: Incorrect OTP or user doesn't exist
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  message:
-                    type: string
       
       
-  /protected:
-    post:
+  # /protected:
+  #   post:
       
 
   /users/{id}:
@@ -111,6 +103,7 @@ paths:
         - bearerAuth: []
       parameters:
         - name: id
+          description: user ID
           in: path
           required: true
           schema:
@@ -135,6 +128,7 @@ paths:
         - bearerAuth: []
       parameters:
         - name: id
+          description: user ID
           in: path
           required: true
           schema:
@@ -147,13 +141,19 @@ paths:
         '404':
           description: User not found
 
-  /users:
     patch:
       summary: Edit user
       tags:
         - Users
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          description: user ID
+          in: path
+          required: true
+          schema:
+            type: integer
       requestBody:
         required: true
         content:
@@ -172,6 +172,7 @@ paths:
   /users/{user_id}/subscriptions:
     parameters:
       - name: user_id
+        description: user ID
         in: path
         required: true
         schema:
@@ -198,9 +199,66 @@ paths:
                 $ref: '#/components/schemas/SubscriptionResponse'
         '403': 
           description: Not enough permissions
-
+          
     get:
       summary: Search subscriptions by user ID
+      tags:
+        - Subscriptions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page_number
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: page_size
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subscriptions found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscriptions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SubscriptionResponse'
+                  pagination:
+                    type: object
+                    properties:
+                      page_size:
+                        type: integer
+                      current_page:
+                        type: integer
+                      max_page:
+                        type: integer
+        '403': 
+          description: Not enough permissions
+          
+          
+  /users/{user_id}/subscriptions/{sub_id}:
+    parameters:
+      - name: user_id
+        description: user ID
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: sub_id
+        description: subscription ID
+        in: path
+        required: true
+        schema:
+          type: integer
+          
+    get:
+      summary: Search subscriptions by user ID and subscription ID
       tags:
         - Subscriptions
       security:
@@ -211,49 +269,59 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SubscriptionResponse'
-        '403': 
-          description: Not enough permissions
-          
-  /users/{user_id}/subscriptions/{id}:
-    parameters:
-      - name: user_id
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-
-    get:
-      summary: Find subscription by ID
-      tags:
-        - Subscriptions
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Subscription found
-          content:
-            application/json:
-              schema:
                 $ref: '#/components/schemas/SubscriptionResponse'
         '403': 
           description: Not enough permissions
-        '404':
-          description: Subscription not found
+          
+  # /users/subscriptions:
+  #   get:
+  #     summary: Find subscription by ID
+  #     tags:
+  #       - Subscriptions
+  #     security:
+  #       - bearerAuth: []
+  #     parameters:
+  #       - name: user_id
+  #         in: query
+  #         required: true
+  #         schema:
+  #           type: integer
+  #       - name: subscription_id
+  #         in: query
+  #         required: true
+  #         schema:
+  #           type: integer
+  #     responses:
+  #       '200':
+  #         description: Subscription found
+  #         content:
+  #           application/json:
+  #             schema:
+  #               $ref: '#/components/schemas/SubscriptionResponse'
+  #       '403': 
+  #         description: Not enough permissions
+  #       '404':
+  #         description: Subscription not found
 
     delete:
-      summary: Remove subscription by ID
+      summary: Remove subscription by user ID and subscription ID
       tags:
         - Subscriptions
       security:
         - bearerAuth: []
+      parameters:
+        - name: user_id
+          description: user ID
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: sub_id
+          description: subscription ID
+          in: query
+          required: true
+          schema:
+            type: integer
       responses:
         '200':
           description: Subscription removed successfully
@@ -265,7 +333,7 @@ paths:
   # Organizer endpoints
   /organizers:
     post:
-      summary: Create a new organizer
+      summary: Create new organizer
       tags:
         - Organizers
       security:
@@ -285,14 +353,56 @@ paths:
                 $ref: '#/components/schemas/OrganizerResponse'
         '403': 
           description: Not enough permissions
-
-  /organizers/{id}:
+          
     get:
-      summary: Find organizer by ID
+      summary: Search organizers by name
       tags:
         - Organizers
-      security:
-        - bearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page_number
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: page_size
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Organizers found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organizers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrganizerResponse'
+                  pagination:
+                    type: object
+                    properties:
+                      page_size:
+                        type: integer
+                      current_page:
+                        type: integer
+                      max_page:
+                        type: integer
+        '404':
+          description: Organizers not found
+          
+  /organizers/{id}:
+    get:
+      summary: Find organizers by ID
+      tags:
+        - Organizers
       parameters:
         - name: id
           in: path
@@ -301,43 +411,43 @@ paths:
             type: integer
       responses:
         '200':
-          description: Organizer found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizerResponse'
-        '403': 
-          description: Not enough permissions
-        '404':
-          description: Organizer not found
-
-  /organizers/{name}:
-    get:
-      summary: Search organizers by name
-      tags:
-        - Organizers
-      parameters:
-        - name: name
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
           description: Organizers found
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/OrganizerResponse'
+                $ref: '#/components/schemas/OrganizerResponse'
         '404':
           description: Organizers not found
+
+    # get:
+    #   summary: Find organizer by ID
+    #   tags:
+    #     - Organizers
+    #   security:
+    #     - bearerAuth: []
+    #   parameters:
+    #     - name: id
+    #       in: path
+    #       required: true
+    #       schema:
+    #         type: integer
+    #   responses:
+    #     '200':
+    #       description: Organizer found
+    #       content:
+    #         application/json:
+    #           schema:
+    #             $ref: '#/components/schemas/OrganizerResponse'
+    #     '403': 
+    #       description: Not enough permissions
+    #     '404':
+    #       description: Organizer not found
+
 
   # Location endpoints
   /locations:
     post:
-      summary: Create a new location
+      summary: Create new location
       tags:
         - Locations
       security:
@@ -358,16 +468,68 @@ paths:
         '403': 
           description: Not enough permissions
 
+    get:
+      summary: Search locations by address
+      tags:
+        - Locations
+      parameters:
+        - name: address
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page_number
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: page_size
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Location found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  locations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LocationResponse'
+                  pagination:
+                    type: object
+                    properties:
+                      page_size:
+                        type: integer
+                      current_page:
+                        type: integer
+                      max_page:
+                        type: integer
+        '404':
+          description: Location not found
+
   /locations/{id}:
     get:
       summary: Find location by ID
       tags:
         - Locations
-      security:
-        - bearerAuth: []
       parameters:
         - name: id
           in: path
+          required: true
+          schema:
+            type: integer
+        - name: page_number
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: page_size
+          in: query
           required: true
           schema:
             type: integer
@@ -378,38 +540,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LocationResponse'
-        '403': 
-          description: Not enough permissions
         '404':
           description: Location not found
 
-  /locations/{address}:
-    get:
-      summary: Search locations by address
-      tags:
-        - Locations
-      parameters:
-        - name: address
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Locations found
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/LocationResponse'
-        '404':
-          description: Locations not found
+    # get:
+    #   summary: Search locations by address
+    #   tags:
+    #     - Locations
+    #   parameters:
+    #     - name: address
+    #       in: path
+    #       required: true
+    #       schema:
+    #         type: string
+    #   responses:
+    #     '200':
+    #       description: Locations found
+    #       content:
+    #         application/json:
+    #           schema:
+    #             type: array
+    #             items:
+    #               $ref: '#/components/schemas/LocationResponse'
+    #     '404':
+    #       description: Locations not found
 
   # Event endpoints
   /events:
     post:
-      summary: Create a new event
+      summary: Create new event
       tags:
         - Events
       security:
@@ -430,12 +589,19 @@ paths:
         '403': 
           description: Not enough permissions
 
+  /events/{id}:
     patch:
       summary: Edit an event
       tags:
         - Events
       security:
         - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
       requestBody:
         required: true
         content:
@@ -450,34 +616,10 @@ paths:
         '404':
           description: Event not found
 
-  /get-events:
-    post:
-      summary: Search events by categories and location
-      tags:
-        - Events
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EventSearchQuery'
-      responses:
-        '200':
-          description: Events found
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/EventResponse'
-
-  /events/{id}:
     get:
       summary: Find event by ID
       tags:
         - Events
-      security:
-        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -516,6 +658,39 @@ paths:
         '404':
           description: Event not found
 
+  /events/search:
+    post:
+      summary: Search events by categories and location
+      tags:
+        - Events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventSearchQuery'
+      responses:
+        '200':
+          description: Events found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventResponse'
+                  pagination:
+                    type: object
+                    properties:
+                      page_size:
+                        type: integer
+                      current_page:
+                        type: integer
+                      max_page:
+                        type: integer
+                      
 components:
   securitySchemes:
     bearerAuth:
@@ -545,25 +720,28 @@ components:
 
     UserEditRequest:
       type: object
-      required:
-        - id
       properties:
-        id:
-          type: integer
         last_name:
           type: string
+          nullable: true
         first_name:
           type: string
+          nullable: true
         email:
           type: string
+          nullable: true
         phone:
           type: string
+          nullable: true
         tg_account:
           type: string
+          nullable: true
         role:
           type: string
+          nullable: true
         rating:
           type: integer
+          nullable: true
 
     UserResponse:
       type: object
@@ -642,54 +820,62 @@ components:
 
     EventEditRequest:
       type: object
-      required:
-        - event_id
       properties:
-        event_id:
-          type: integer
         title:
           type: string
+          nullable: true
         description:
           type: string
+          nullable: true
         status:
           type: string
+          nullable: true
         user_id:
           type: integer
+          nullable: true
         location_id:
           type: integer
+          nullable: true
         organizer_id:
           type: integer
+          nullable: true
         category_ids:
           type: array
+          nullable: true
           items:
             type: string
         latitude:
           type: string
+          nullable: true
         longitude:
           type: string
+          nullable: true
         start_datetime:
           type: string
+          nullable: true
           format: date-time
         end_datetime:
           type: string
+          nullable: true
           format: date-time
         image_path:
           type: string
+          nullable: true
 
     EventSearchQuery:
       type: object
       required:
-        - target_latitude
-        - target_longitude
-        - max_distance_km
         - page_number
+        - page_size
       properties:
         target_latitude:
+          nullable: true
           type: number
           format: double
           minimum: -90
           maximum: 90
         target_longitude:
+          nullable: true
           type: number
           format: double
           minimum: -180
@@ -700,14 +886,16 @@ components:
           minimum: 0
           exclusiveMinimum: true
         category_ids:
+          nullable: true
           type: array
           items:
             type: integer
-            minimum: 1
         page_number:
           type: integer
           format: int32
-          minimum: 1
+        page_size:
+          type: integer
+          format: int32
 
     EventCreationRequest:
       type: object
@@ -829,7 +1017,7 @@ components:
       description: Event ID
 
 tags:
-  - name: default
+  # - name: default
   - name: Auth
     description: Authentication utils
   - name: Users

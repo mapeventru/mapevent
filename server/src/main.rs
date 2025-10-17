@@ -218,16 +218,16 @@ async fn main() {
         .allow_headers(Any);
 
     let app = Router::new()
-        .route("/api/request-otp", post(request_otp))
-        .route("/api/login", post(login))
+        .route("/api/v1/request-otp", post(request_otp))
+        .route("/api/v1/login", post(login))
         .route(
-            "/api/protected",
+            "/api/v1/protected",
             get(protected_route).layer(middleware::from_fn(auth_middleware)),
         )
-        .route("/api/events/create", post(create_event))
-        .route("/api/events/edit", patch(edit_event))
-        .route("/api/events/{event_id}/image", get(serve_event_image))
-        .route("/api/events/categories", get(get_categories))
+        .route("/api/v1/events/create", post(create_event))
+        .route("/api/v1/events/edit", patch(edit_event))
+        .route("/api/v1/events/{event_id}/image", get(serve_event_image))
+        .route("/api/v1/events/categories", get(get_categories))
         .layer(trace_layer)
         .layer(middleware::from_fn(attach_request_id))
         .layer(cors)

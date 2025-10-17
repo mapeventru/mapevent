@@ -40,7 +40,7 @@ impl JWTService {
         })
     }
 
-    pub fn generate_token(&self, user_id: &str) -> Result<String, JWTError> {
+    pub fn generate_token(&self, user_id: i32) -> Result<String, JWTError> {
         let now = Utc::now();
         let exp = now + Duration::hours(24); // 24 hours expiration
 

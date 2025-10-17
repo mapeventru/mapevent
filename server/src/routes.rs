@@ -163,12 +163,22 @@ pub async fn attach_request_id(mut req: Request, next: Next) -> Response {
 }
 
 pub async fn request_otp(
+    Extension(request_id): Extension<Uuid>,
     State(app_state): State<AppState>,
     Json(payload): Json<OTPRequest>,
 ) -> impl IntoResponse {
+    let user_repo: std::sync::Arc<
+        tokio::sync::RwLock<
+            infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
+        >,
+    > = app_state.user_repository;
+    let user_id = match payload.user_id {
+        Some(id) => id,
+        None => 0,
+    };
     match app_state
         .auth_service
-        .request_otp(&payload.username, payload.user_id)
+        .request_otp(&payload.username, user_id, user_repo, request_id)
         .await
     {
         Ok(response) => (StatusCode::OK, Json(response)),
@@ -186,10 +196,9 @@ pub async fn login(
     State(app_state): State<AppState>,
     Json(payload): Json<LoginRequest>,
 ) -> impl IntoResponse {
-    let user_repo = app_state.user_repository;
     match app_state
         .auth_service
-        .login(&payload.username, &payload.otp_code, user_repo)
+        .login(&payload.username, &payload.otp_code)
         .await
     {
         Ok(Some(login_response)) => (StatusCode::OK, Json(login_response)),
@@ -197,14 +206,14 @@ pub async fn login(
             StatusCode::UNAUTHORIZED,
             Json(LoginResponse {
                 token: "".to_string(),
-                user_id: "".to_string(),
+                user_id: 0,
             }),
         ),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(LoginResponse {
                 token: "".to_string(),
-                user_id: "".to_string(),
+                user_id: 0,
             }),
         ),
     }
