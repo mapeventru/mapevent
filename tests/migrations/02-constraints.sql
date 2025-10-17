@@ -142,6 +142,9 @@ ALTER TABLE IF EXISTS Events
 ADD CONSTRAINT end_after_start
 CHECK(end_datetime > start_datetime);
 
+ALTER TABLE IF EXISTS Events
+ALTER COLUMN location SET NOT NULL;
+
 
 -- Event_Categories CONSTRAINTS
 ALTER TABLE IF EXISTS Event_Categories

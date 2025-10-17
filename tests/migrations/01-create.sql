@@ -16,7 +16,7 @@ CREATE TABLE Events (
     -- location        geography(POINT, 4326),
     location geography(Point, 4326) GENERATED ALWAYS AS (
         ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)
-    ) STORED NOT NULL
+    ) STORED
 );
 
 CREATE TABLE Event_Statuses (
