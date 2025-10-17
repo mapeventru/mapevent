@@ -3,6 +3,7 @@ use crate::{AppError, AppState, CategoriesResponse, CategoryItem, EventsResponse
 use application::use_cases::category::get_all_categories_use_case::GetAllCategoriesUseCase;
 use application::use_cases::event::create_event_use_case::CreateEventUseCase;
 use application::use_cases::event::edit_event_use_case::EditEventUseCase;
+use application::use_cases::location::search_locations_use_case::SearchLocationsUseCase;
 use application::use_cases::user::find_user_use_case::FindUserUseCase;
 use application::use_cases::{
     event::search_events_use_case::SearchEventsUseCase, interfaces::AbstractUseCase,
@@ -10,23 +11,68 @@ use application::use_cases::{
 
 use axum::body::Body;
 use axum::response::Response;
-use axum::{extract::Request, middleware::Next, Extension};
 use axum::{
     extract::{Json, Path, State},
     http::{header, StatusCode},
     response::IntoResponse,
 };
+use axum::{
+    extract::{Query, Request},
+    middleware::Next,
+    Extension,
+};
 use domain::dto::requests::event::{EventCreationRequest, EventEditRequest};
 use domain::entities::event::{Event, EventFilter};
 use domain::entities::identifiers::EventID;
+use domain::entities::location::Location;
+use domain::repositories::location_repository;
 use hyper::HeaderMap;
 use infrastructure::logging::logger::LogLogger;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use tokio::fs::File;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
+
+#[derive(Deserialize)]
+pub struct LocationsParams {
+    pub address: String,
+    pub page_number: usize,
+    pub page_size: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LocationsResponse {
+    pub locations: Vec<Location<i32>>,
+}
+
+pub async fn get_locations(
+    Extension(request_id): Extension<Uuid>,
+    State(state): State<AppState>,
+    Query(params): Query<LocationsParams>,
+) -> Result<Json<LocationsResponse>, AppError> {
+    let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
+    let logger = LogLogger::new(rate).unwrap();
+    let location_repository = &*state.location_repository.read().await;
+    let search_use_case = SearchLocationsUseCase::new(location_repository, &logger);
+    let max_page_size = state.config.load().max_page_size;
+    let locations: Vec<Location<i32>> = search_use_case
+        .execute(
+            request_id,
+            (
+                params.address,
+                params.page_number,
+                params.page_size,
+                max_page_size,
+            ),
+        )
+        .await
+        .map_err(|_e| AppError::InternalServerError)?;
+    let response = LocationsResponse { locations };
+    Ok(Json(response))
+}
 
 #[axum::debug_handler]
 pub async fn search_events(

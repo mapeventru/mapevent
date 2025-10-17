@@ -10,7 +10,6 @@ use chrono::Utc;
 use domain::entities::coordinates::Coordinates;
 use domain::entities::coordinates::Latitude;
 use domain::entities::coordinates::Longitude;
-use domain::entities::event::CoordinateFilter;
 use domain::entities::event::EventStatus;
 use domain::entities::identifiers::{CategoryID, EventID, LocationID, OrganizerID, UserID};
 use domain::errors::ErrorHandlingUtils;
@@ -386,12 +385,12 @@ impl EventRepository<i32> for SeaormEventRepository {
         }
 
         let db_events: Vec<events::Model>;
-        let limit: u64 = filter.page_size as u64;
         let offset: u64 = (filter.page_number * filter.page_size) as u64;
+        let limit: u64 = filter.page_size as u64;
         if let Some(category_filter) = &filter.category_filter {
             db_events = Events::find()
-                .limit(limit)
                 .offset(offset)
+                .limit(limit)
                 .column_as(Expr::cust("location::text"), "location")
                 .join(
                     sea_orm::JoinType::InnerJoin,

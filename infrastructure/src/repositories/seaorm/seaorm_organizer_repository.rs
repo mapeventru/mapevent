@@ -13,6 +13,7 @@ use domain::repositories::organizer_repository::OrganizerRepository;
 use sea_orm::prelude::*;
 use sea_orm::ActiveValue::Set;
 use sea_orm::QueryFilter;
+use sea_orm::QuerySelect;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use std::error::Error;
 
@@ -331,5 +332,56 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             return Ok(Some(organizer));
         }
         Ok(None)
+    }
+
+    async fn search(
+        &self,
+        name: &str,
+        page_number: usize,
+        page_size: usize,
+    ) -> Result<Vec<Organizer>, Box<dyn Error + Send + Sync>> {
+        let offset: u64 = (page_number * page_size) as u64;
+        let limit: u64 = page_size as u64;
+        let search_result = Organizers::find()
+            .offset(offset)
+            .limit(limit)
+            .filter(organizers::Column::Name.like(name))
+            .all(&self.db)
+            .await?;
+        let mut result: Vec<domain::entities::organizer::Organizer<i32>> = vec![];
+        for db_organizer in search_result {
+            let name = OrganizerName::new(&db_organizer.name)
+                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let email = db_organizer
+                .email
+                .map(|e| {
+                    Email::new(&e)
+                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                })
+                .transpose()?;
+            let phone = db_organizer
+                .phone
+                .map(|e| {
+                    Phone::new(&e)
+                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                })
+                .transpose()?;
+            let tg_account = db_organizer
+                .tg_account
+                .map(|e| {
+                    TgAccount::new(&e)
+                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                })
+                .transpose()?;
+            let organizer = Organizer::new(
+                OrganizerID::<i32>::new(db_organizer.id),
+                name,
+                email,
+                phone,
+                tg_account,
+            );
+            result.push(organizer);
+        }
+        Ok(result)
     }
 }

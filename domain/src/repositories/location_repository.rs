@@ -40,4 +40,10 @@ where
         coordinates: Coordinates,
         max_distance: f64,
     ) -> Result<Vec<Location<ID>>, Box<dyn Error + Send + Sync>>;
+    async fn search(
+        &self,
+        address: &str,
+        page_number: usize,
+        page_size: usize,
+    ) -> Result<Vec<Location<ID>>, Box<dyn Error + Send + Sync>>;
 }

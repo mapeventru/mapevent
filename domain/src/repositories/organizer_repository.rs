@@ -49,4 +49,10 @@ where
         &self,
         tg_account: &TgAccount,
     ) -> Result<Option<Organizer<ID>>, Box<dyn Error + Send + Sync>>;
+    async fn search(
+        &self,
+        name: &str,
+        page_number: usize,
+        page_size: usize,
+    ) -> Result<Vec<Organizer<ID>>, Box<dyn Error + Send + Sync>>;
 }

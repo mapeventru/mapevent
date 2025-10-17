@@ -11,6 +11,7 @@ use domain::repositories::location_repository::LocationRepository;
 use sea_orm::prelude::*;
 use sea_orm::ActiveValue::Set;
 use sea_orm::QueryFilter;
+use sea_orm::QuerySelect;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use std::error::Error;
 
@@ -153,5 +154,34 @@ impl LocationRepository<i32> for SeaormLocationRepository {
             locations.push(location);
         }
         Ok(locations)
+    }
+
+    async fn search(
+        &self,
+        address: &str,
+        page_number: usize,
+        page_size: usize,
+    ) -> Result<Vec<Location>, Box<dyn Error + Send + Sync>> {
+        let offset: u64 = (page_number * page_size) as u64;
+        let limit: u64 = page_size as u64;
+        let search_result = Locations::find()
+            .offset(offset)
+            .limit(limit)
+            .filter(locations::Column::Address.like(address))
+            .all(&self.db)
+            .await?;
+        let mut result: Vec<domain::entities::location::Location<i32>> = vec![];
+        for db_location in search_result {
+            let latitude = Latitude::new(db_location.latitude)?;
+            let longitude = Longitude::new(db_location.longitude)?;
+            let coordinates = Coordinates::new(latitude, longitude);
+            let location = Location::new(
+                LocationID::<i32>::new(db_location.id),
+                db_location.address,
+                coordinates,
+            );
+            result.push(location);
+        }
+        Ok(result)
     }
 }
