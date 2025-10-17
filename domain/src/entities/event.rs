@@ -17,7 +17,7 @@ pub struct DateTimeFilter {
 #[derive(Clone, Debug, Deserialize)]
 pub struct CoordinateFilter {
     pub target_coordinates: Coordinates,
-    pub distance_km: f64,
+    pub distance_km: Option<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -36,7 +36,8 @@ pub struct EventFilter<ID: Identifier> {
     pub coordinate_filter: CoordinateFilter,
     pub category_filter: Option<CategoryFilter<ID>>,
     pub location_filter: Option<LocationFilter<ID>>,
-    pub amount_limit: Option<usize>,
+    pub page_number: usize,
+    pub page_size: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

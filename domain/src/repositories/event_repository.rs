@@ -37,7 +37,7 @@ where
     ) -> Result<Vec<Event<ID>>, Box<dyn Error + Send + Sync>>;
     async fn search_events<'a>(
         &self,
-        max_radius_km: f64,
+        // max_radius_km: f64,
         filter: &'a EventFilter<ID>,
     ) -> Result<Vec<Event<ID>>, Box<dyn Error + Send + Sync>>;
     async fn withdraw_event(

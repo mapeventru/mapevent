@@ -52,20 +52,22 @@ impl SeaormEventRepository {
 
     #[allow(dead_code)]
     pub async fn check_if_near_location(
-        coordinate_filter: &CoordinateFilter,
+        // coordinate_filter: &CoordinateFilter,
+        target_coordinates: Coordinates,
+        distance_km: f64,
         location_repository: &impl LocationRepository<i32>,
         current_location_id: LocationID<i32>,
     ) -> bool {
         match location_repository.find_by_id(current_location_id).await {
             Ok(found_result) => match found_result {
                 Some(location) => {
-                    let target_coordinates = &coordinate_filter.target_coordinates;
-                    let distance_km = coordinate_filter.distance_km;
+                    // let target_coordinates = &coordinate_filter.target_coordinates;
+                    // let distance_km = coordinate_filter.distance_km;
                     let event_coordinates = location.get_coordinates();
                     trace!("user coordinates: {:?}", target_coordinates);
                     trace!("event coordinates: {:?}", event_coordinates);
                     trace!("distance_km: {:?}", distance_km);
-                    let res = event_coordinates.in_distance(target_coordinates, distance_km);
+                    let res = event_coordinates.in_distance(&target_coordinates, distance_km);
                     trace!("check_if_near: {:?}", res);
                     res
                 }
@@ -342,7 +344,7 @@ impl EventRepository<i32> for SeaormEventRepository {
 
     async fn search_events<'a>(
         &self,
-        max_radius_km: f64,
+        // max_radius_km: f64,
         filter: &'a EventFilter,
     ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
         let search_path = get_search_path(&self.db).await.unwrap();
@@ -369,23 +371,27 @@ impl EventRepository<i32> for SeaormEventRepository {
             condition = condition
                 .add(events::Column::LocationId.eq(*location_filter.target_location_id.inner()));
         }
-        let max_distance_km = f64::min(max_radius_km, filter.coordinate_filter.distance_km);
-
-        let raw_sql = format!(
-            "ST_DWithin(location::geography, ST_MakePoint({}, {})::geography, {})",
-            filter
-                .coordinate_filter
-                .target_coordinates
-                .get_longitude()
-                .0,
-            filter.coordinate_filter.target_coordinates.get_latitude().0,
-            max_distance_km * 1000.0
-        );
-        condition = condition.add(Expr::cust(raw_sql));
+        if let Some(max_distance_km) = filter.coordinate_filter.distance_km {
+            let raw_sql = format!(
+                "ST_DWithin(location::geography, ST_MakePoint({}, {})::geography, {})",
+                filter
+                    .coordinate_filter
+                    .target_coordinates
+                    .get_longitude()
+                    .0,
+                filter.coordinate_filter.target_coordinates.get_latitude().0,
+                max_distance_km * 1000.0
+            );
+            condition = condition.add(Expr::cust(raw_sql));
+        }
 
         let db_events: Vec<events::Model>;
+        let limit: u64 = filter.page_size as u64;
+        let offset: u64 = (filter.page_number * filter.page_size) as u64;
         if let Some(category_filter) = &filter.category_filter {
             db_events = Events::find()
+                .limit(limit)
+                .offset(offset)
                 .column_as(Expr::cust("location::text"), "location")
                 .join(
                     sea_orm::JoinType::InnerJoin,

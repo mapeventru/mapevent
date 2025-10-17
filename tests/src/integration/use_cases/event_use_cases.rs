@@ -233,19 +233,20 @@ mod integration_tests {
                 Latitude::new(44.999).unwrap(),
                 Longitude::new(60.001).unwrap(),
             ),
-            distance_km: 1.0,
+            distance_km: Some(1.0),
         };
         let filter = EventFilter {
             datetime_filter: None,
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            amount_limit: None,
+            page_number: 0,
+            page_size: 10,
         };
         let search_event_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
         let found = search_event_use_case
-            .execute(request_id, (50.0, filter))
+            .execute(request_id, (50.0, 100, filter))
             .await
             .expect("Should succeed");
 
@@ -298,19 +299,20 @@ mod integration_tests {
                 Latitude::new(45.0).unwrap(),
                 Longitude::new(66.0).unwrap(),
             ),
-            distance_km: 0.01,
+            distance_km: Some(0.01),
         };
         let filter = EventFilter {
             datetime_filter: None,
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            amount_limit: None,
+            page_number: 0,
+            page_size: 10,
         };
         let search_event_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
         let found = search_event_use_case
-            .execute(request_id, (50.0, filter))
+            .execute(request_id, (50.0, 100, filter))
             .await
             .expect("Should succeed");
 

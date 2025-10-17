@@ -38,7 +38,7 @@ where
 }
 
 #[async_trait]
-impl<'a, 'b, ID, R, L> AbstractUseCase<(f64, EventFilter<ID>), Vec<Event<ID>>>
+impl<'a, 'b, ID, R, L> AbstractUseCase<(f64, usize, EventFilter<ID>), Vec<Event<ID>>>
     for SearchEventsUseCase<'a, 'b, ID, R, L>
 where
     ID: Identifier,
@@ -48,16 +48,17 @@ where
     async fn execute(
         &self,
         request_id: Uuid,
-        (max_radius_km, filter): (f64, EventFilter<ID>),
+        (max_radius_km, max_page_size, mut filter): (f64, usize, EventFilter<ID>),
     ) -> Result<Vec<Event<ID>>, ApiError> {
         self.logger.info(
             request_id,
             &format!("Events search request with filter: {:?}", filter),
         );
-        let result_events = self
-            .event_repository
-            .search_events(max_radius_km, &filter)
-            .await;
+        if let Some(ref mut distance_km) = filter.coordinate_filter.distance_km {
+            *distance_km = f64::max(*distance_km, max_radius_km);
+        }
+        filter.page_size = usize::max(filter.page_size, max_page_size);
+        let result_events = self.event_repository.search_events(&filter).await;
         match result_events {
             Ok(events) => {
                 self.logger.info(

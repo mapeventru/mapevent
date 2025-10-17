@@ -18,7 +18,8 @@ run_tests() {
     echo "Running $test_type tests..."
     
     cargo nextest run --package "$package" --tests --test-threads 2 --profile ci -- "$test_name_filter"
-    
+    ret_code=$?
+
     local junit_file="$ORIGIN_FOLDER/junit_${test_type}.xml"
     
     if [ -f "$ORIGIN_FOLDER/junit.xml" ]; then
@@ -28,6 +29,7 @@ run_tests() {
     else
         echo "Warning: No test results found for $test_type tests"
     fi
+    # exit $ret_code
 }
 
 run_tests "unit" "tests" "unit_tests"

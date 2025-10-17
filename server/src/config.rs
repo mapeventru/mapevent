@@ -23,6 +23,7 @@ type LogHandle =
 #[derive(Deserialize, Clone, Debug)]
 pub struct AppConfig {
     pub max_search_radius: f64,
+    pub max_page_size: usize,
     pub min_user_post_score: u32,
     pub log_level: String,
 }
@@ -31,6 +32,7 @@ impl AppConfig {
     pub fn get_hash(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         self.max_search_radius.to_bits().hash(&mut hasher);
+        self.max_page_size.to_be().hash(&mut hasher);
         self.min_user_post_score.to_be().hash(&mut hasher);
         self.log_level.hash(&mut hasher);
         hasher.finish()

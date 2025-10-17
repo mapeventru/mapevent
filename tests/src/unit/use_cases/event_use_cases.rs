@@ -214,7 +214,7 @@ mod unit_tests {
         event_repo
             .expect_search_events()
             .once()
-            .return_once(|max_distance_km, filter| {
+            .return_once(|filter| {
                 let res = vec![EventMother::event(0)];
                 if let Some(category_filer) = &filter.category_filter {
                     let intersection = res[0]
@@ -224,12 +224,11 @@ mod unit_tests {
                         return Ok(vec![]);
                     }
                     let target_coordinates = &filter.coordinate_filter.target_coordinates;
-                    let distance_km = filter.coordinate_filter.distance_km;
-                    let event_coordinates = res[0].get_coordinates();
-                    if !event_coordinates
-                        .in_distance(target_coordinates, f64::max(distance_km, max_distance_km))
-                    {
-                        return Ok(vec![]);
+                    if let Some(distance_km) = filter.coordinate_filter.distance_km {
+                        let event_coordinates = res[0].get_coordinates();
+                        if !event_coordinates.in_distance(target_coordinates, distance_km) {
+                            return Ok(vec![]);
+                        }
                     }
                     return Ok(res);
                 }
@@ -242,19 +241,20 @@ mod unit_tests {
                 Latitude::new(44.999).unwrap(),
                 Longitude::new(60.001).unwrap(),
             ),
-            distance_km: 1.0,
+            distance_km: Some(1.0),
         };
         let filter = EventFilter {
             datetime_filter: None,
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            amount_limit: None,
+            page_number: 0,
+            page_size: 10,
         };
         let find_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let found =
-            block_on(find_use_case.execute(request_id, (50.0, filter))).expect("Should succeed");
+        let found = block_on(find_use_case.execute(request_id, (50.0, 100, filter)))
+            .expect("Should succeed");
 
         assert_eq!(found.len(), 1);
         let found_event = found.first().unwrap();
@@ -279,7 +279,7 @@ mod unit_tests {
         event_repo
             .expect_search_events()
             .once()
-            .return_once(|max_distance_km, filter| {
+            .return_once(|filter| {
                 let res = vec![EventMother::event(0)];
                 if let Some(category_filer) = &filter.category_filter {
                     let intersection = res[0]
@@ -289,12 +289,11 @@ mod unit_tests {
                         return Ok(vec![]);
                     }
                     let target_coordinates = &filter.coordinate_filter.target_coordinates;
-                    let distance_km = filter.coordinate_filter.distance_km;
-                    let event_coordinates = res[0].get_coordinates();
-                    if !event_coordinates
-                        .in_distance(target_coordinates, f64::max(distance_km, max_distance_km))
-                    {
-                        return Ok(vec![]);
+                    if let Some(distance_km) = filter.coordinate_filter.distance_km {
+                        let event_coordinates = res[0].get_coordinates();
+                        if !event_coordinates.in_distance(target_coordinates, distance_km) {
+                            return Ok(vec![]);
+                        }
                     }
                     return Ok(res);
                 }
@@ -306,19 +305,20 @@ mod unit_tests {
                 Latitude::new(45.0).unwrap(),
                 Longitude::new(66.0).unwrap(),
             ),
-            distance_km: 0.01,
+            distance_km: Some(0.01),
         };
         let filter = EventFilter {
             datetime_filter: None,
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            amount_limit: None,
+            page_number: 0,
+            page_size: 10,
         };
         let find_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let found =
-            block_on(find_use_case.execute(request_id, (50.0, filter))).expect("Should succeed");
+        let found = block_on(find_use_case.execute(request_id, (50.0, 100, filter)))
+            .expect("Should succeed");
 
         assert_eq!(found.is_empty(), true);
     }

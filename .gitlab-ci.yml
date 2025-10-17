@@ -125,6 +125,8 @@ e2e_tests_job_on_failure:
         mkdir -p target/nextest/ci
         cargo nextest list --package tests --tests e2e_tests --message-format json > target/nextest/ci/skipped.json
         python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_e2e.xml
+        cat target/nextest/ci/temp_junit_e2e.xml
+        cat target/nextest/ci/junit_e2e.xml
         exit 1
   cache:
     <<: *rust_cache

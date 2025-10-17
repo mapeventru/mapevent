@@ -40,8 +40,9 @@ pub async fn search_events(
     let search_use_case = SearchEventsUseCase::new(event_repository, &logger);
     filter.location_filter = None;
     let max_radius = state.config.load().max_search_radius;
+    let max_page_size = state.config.load().max_page_size;
     let events: Vec<Event<i32>> = search_use_case
-        .execute(request_id, (max_radius, filter))
+        .execute(request_id, (max_radius, max_page_size, filter))
         .await
         .map_err(|_e| AppError::InternalServerError)?;
     let response = EventsResponse { events };

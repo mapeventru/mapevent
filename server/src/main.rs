@@ -16,6 +16,9 @@ use infrastructure::repositories::seaorm::{
     seaorm_location_repository::SeaormLocationRepository,
 };
 use routes::*;
+use auth::AuthService;
+use jwt::JWTService;
+use tg_bot::TelegramOTPService;
 
 use arc_swap::ArcSwap;
 use axum::{
@@ -39,10 +42,6 @@ use tower_http::{services::ServeDir, trace::TraceLayer};
 use tracing::debug;
 use tracing_subscriber::{filter, layer::SubscriberExt, reload, util::SubscriberInitExt};
 use uuid::Uuid;
-
-use crate::auth::AuthService;
-use crate::jwt::JWTService;
-use crate::tg_bot::TelegramOTPService;
 
 #[derive(Debug, Deserialize)]
 pub struct GeoFilter {
