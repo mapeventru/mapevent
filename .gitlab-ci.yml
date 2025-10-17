@@ -41,8 +41,10 @@ unit_tests_job:
     - export CARGO_HOME=$(pwd)/cargo
   script:
     - |
-      cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests
+      RETURN_CODE=0
+      cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
       mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
+      exit $RETURN_CODE
   cache:
     <<: *rust_cache
   artifacts:
@@ -61,8 +63,10 @@ integration_tests_job_on_success:
     - export CARGO_HOME=$(pwd)/cargo
   script:
       - |
-        cargo nextest run --package tests --tests --test-threads 2 --profile ci integration_tests
+        RETURN_CODE=0
+        cargo nextest run --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
         mv target/nextest/ci/junit.xml target/nextest/ci/junit_integration.xml
+        exit $RETURN_CODE
   cache:
     <<: *rust_cache
   artifacts:
@@ -99,8 +103,10 @@ e2e_tests_job_on_success:
     - export CARGO_HOME=$(pwd)/cargo
   script:
       - |
-        cargo nextest run --package tests --tests --test-threads 2 --profile ci e2e_tests
+        RETURN_CODE=0
+        cargo nextest run --package tests --tests --test-threads 2 --profile ci e2e_tests || RETURN_CODE=$?
         mv target/nextest/ci/junit.xml target/nextest/ci/junit_e2e.xml
+        exit $RETURN_CODE
   cache:
     <<: *rust_cache
     policy: pull
