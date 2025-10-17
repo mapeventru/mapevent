@@ -7,7 +7,10 @@ use infrastructure::logging::mock_logger::MockLogger;
 use lazy_static::lazy_static;
 use regex::Regex;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbErr, Statement};
-use std::fs::{self};
+use std::{
+    fs::{self},
+    time::Duration,
+};
 use uuid::Uuid;
 
 lazy_static! {
@@ -49,6 +52,7 @@ impl TestContext {
 
         let mut opt = ConnectOptions::new(test_db_url);
         opt.max_connections(1);
+        opt.acquire_timeout(Duration::from_secs(5));
         let test_db_conn = Database::connect(opt).await.unwrap();
 
         let set_schema = format!("SET search_path TO {}, public", schema_name);

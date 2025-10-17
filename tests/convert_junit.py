@@ -74,8 +74,8 @@ def convert_junit_xml(input_file, output_file):
         # (r'^integration_tests::([^:]+)::(.+)$', integration_test_converter),
         
         # E2E tests  
-        (r'^e2e::([^:]+)::(.+)$', e2e_test_converter),
-        (r'^e2e_tests::([^:]+)::(.+)$', e2e_test_converter),
+        (r'^e2e::([^:]+)::e2e_tests::(.+)$', e2e_test_converter),
+        # (r'^e2e_tests::([^:]+)::(.+)$', e2e_test_converter),
         
         # Fallback pattern
         (r'^([^:]+)::([^:]+)::(.+)$', use_case_converter),
