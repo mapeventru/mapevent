@@ -23,7 +23,7 @@ where
     async fn find_all(&self) -> Result<Vec<User<ID>>, Box<dyn Error + Send + Sync>>;
     async fn create(
         &self,
-        entity_creation_data: UserCreationData,
+        entity_creation_data: UserCreationData<ID>,
     ) -> Result<UserID<ID>, Box<dyn Error + Send + Sync>>;
     async fn update<'a>(
         &self,

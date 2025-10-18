@@ -1,5 +1,4 @@
 use crate::dto::requests::event::EventEditRequest;
-use crate::entities::identifiers::EventID;
 use crate::errors::{ApiError, ErrorHandlingUtils};
 use crate::{
     dto::requests::event::EventCreationRequest,
@@ -159,12 +158,7 @@ impl<ID: Identifier> EventCreationData<ID> {
 impl<ID: Identifier> OptionalEventCreationData<ID> {
     pub fn from_request(
         request: EventEditRequest,
-    ) -> Result<(EventID<ID>, OptionalEventCreationData<ID>), ApiError> {
-        let event_id = EventID::from_str(&request.event_id).map_err(|e| {
-            let err_msg = format!("'{}'", e.message);
-            ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        })?;
-
+    ) -> Result<OptionalEventCreationData<ID>, ApiError> {
         let status = if let Some(request_status) = &request.status {
             Some(
                 EventStatus::from_string(request_status)
@@ -295,22 +289,19 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
             }
         };
 
-        Ok((
-            event_id,
-            OptionalEventCreationData {
-                title: request.title,
-                description: request.description,
-                status,
-                user_id,
-                location_id,
-                organizer_id,
-                category_ids,
-                coordinates,
-                start_datetime,
-                end_datetime,
-                image_path: request.image_path,
-            },
-        ))
+        Ok(OptionalEventCreationData {
+            title: request.title,
+            description: request.description,
+            status,
+            user_id,
+            location_id,
+            organizer_id,
+            category_ids,
+            coordinates,
+            start_datetime,
+            end_datetime,
+            image_path: request.image_path,
+        })
     }
 
     // #[allow(clippy::too_many_arguments)]

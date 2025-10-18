@@ -93,7 +93,7 @@ where
 // }
 
 #[async_trait]
-impl<'a, 'b, ID, R, L> AbstractUseCase<EventEditRequest, EventID<ID>>
+impl<'a, 'b, ID, R, L> AbstractUseCase<(EventID<ID>, EventEditRequest), EventID<ID>>
     for EditEventUseCase<'a, 'b, ID, R, L>
 where
     ID: Identifier,
@@ -103,19 +103,20 @@ where
     async fn execute(
         &self,
         request_id: Uuid,
-        edit_request: EventEditRequest,
+        (event_id, edit_request): (EventID<ID>, EventEditRequest),
     ) -> Result<EventID<ID>, ApiError> {
-        let (event_id, edit_data) = match OptionalEventCreationData::from_request(edit_request) {
-            Ok(command) => command,
-            Err(e) => {
-                let err_msg = format!("Failed to parse edit_request: '{}'", e.message);
-                self.logger.warn(request_id, &err_msg);
-                return Err(ErrorHandlingUtils::client_error(
-                    &err_msg,
-                    Some(Box::new(e)),
-                ));
-            }
-        };
+        let edit_data: OptionalEventCreationData<ID> =
+            match OptionalEventCreationData::from_request(edit_request) {
+                Ok(command) => command,
+                Err(e) => {
+                    let err_msg = format!("Failed to parse edit_request: '{}'", e.message);
+                    self.logger.warn(request_id, &err_msg);
+                    return Err(ErrorHandlingUtils::client_error(
+                        &err_msg,
+                        Some(Box::new(e)),
+                    ));
+                }
+            };
         self.logger.info(
             request_id,
             &format!("Event[{:?}] edit request", event_id.inner()),

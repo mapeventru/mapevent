@@ -38,18 +38,18 @@ impl TelegramOTPService {
         }
     }
 
-    pub async fn resolve_username_to_chat_id(
-        &self,
-        username: &str,
-    ) -> Result<i64, Box<dyn std::error::Error>> {
-        let username = username.trim_start_matches('@');
+    // pub async fn resolve_username_to_chat_id(
+    //     &self,
+    //     username: &str,
+    // ) -> Result<i64, Box<dyn std::error::Error>> {
+    //     let username = username.trim_start_matches('@');
 
-        if let Some(&chat_id) = self.user_chat_mapping.read().await.get(username) {
-            return Ok(chat_id);
-        }
+    //     if let Some(&chat_id) = self.user_chat_mapping.read().await.get(username) {
+    //         return Ok(chat_id);
+    //     }
 
-        Err("User chat_id not found. User must start the bot first.".into())
-    }
+    //     Err("User chat_id not found. User must start the bot first.".into())
+    // }
 
     pub async fn register_user_chat_id(&self, username: &str, chat_id: i64) {
         let username = username.trim_start_matches('@').to_lowercase();

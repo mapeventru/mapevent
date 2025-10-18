@@ -26,7 +26,7 @@ impl<ID: Identifier> UserMother<ID> {
             "@tg_username".to_owned(),
         )
     }
-    pub fn creation_data(id: ID) -> UserCreationData {
+    pub fn creation_data(id: ID) -> UserCreationData<ID> {
         let request = Self::creation_request(id);
         UserCreationData::from_request(request).unwrap()
     }

@@ -17,7 +17,7 @@ pub struct EventCreationRequest {
 
 #[derive(Clone, Deserialize)]
 pub struct EventEditRequest {
-    pub event_id: String,
+    // pub event_id: String,
     pub title: Option<String>,
     pub description: Option<String>,
     pub status: Option<String>,

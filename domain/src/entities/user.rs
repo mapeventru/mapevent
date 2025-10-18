@@ -28,6 +28,18 @@ impl UserRole {
         }
     }
 
+    pub fn from_str(role_name: &str) -> Result<Self, UserRoleConversionError> {
+        match role_name.to_lowercase().as_str() {
+            "default" => Ok(Self::Default),
+            "ad_agent" => Ok(Self::AdAgent),
+            "moderator" => Ok(Self::Moderator),
+            _ => Err(UserRoleConversionError::new(&format!(
+                "incorrect role_name: '{}'",
+                role_name
+            ))),
+        }
+    }
+
     pub fn to_int(&self) -> usize {
         *self as usize
     }
@@ -185,7 +197,7 @@ impl<ID: Identifier> User<ID> {
     //         rating: User::<ID>::DEFAULT_RATING,
     //     }
     // }
-    pub fn new(id: UserID<ID>, data: UserCreationData) -> Self {
+    pub fn new(id: UserID<ID>, data: UserCreationData<ID>) -> Self {
         Self {
             id,
             role: data.role,
@@ -202,9 +214,6 @@ impl<ID: Identifier> User<ID> {
     }
     pub fn get_role(&self) -> UserRole {
         self.role
-    }
-    pub fn set_role(&mut self, new_role: UserRole) {
-        self.role = new_role
     }
     pub fn get_first_name(&self) -> &FirstName {
         &self.first_name
@@ -223,6 +232,24 @@ impl<ID: Identifier> User<ID> {
     }
     pub fn get_rating(&self) -> u32 {
         self.rating
+    }
+    pub fn set_role(&mut self, new_role: UserRole) {
+        self.role = new_role
+    }
+    pub fn set_first_name(&mut self, new_first_name: FirstName) {
+        self.first_name = new_first_name
+    }
+    pub fn set_last_name(&mut self, new_last_name: LastName) {
+        self.last_name = new_last_name
+    }
+    pub fn set_email(&mut self, new_email: Option<Email>) {
+        self.email = new_email
+    }
+    pub fn set_phone(&mut self, new_phone: Option<Phone>) {
+        self.phone = new_phone
+    }
+    pub fn set_tg_account(&mut self, new_tg_account: TgAccount) {
+        self.tg_account = new_tg_account
     }
     pub fn set_rating(&mut self, new_rating: u32) {
         self.rating = new_rating

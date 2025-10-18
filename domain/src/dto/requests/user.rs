@@ -26,3 +26,14 @@ impl UserCreationRequest {
         }
     }
 }
+
+#[derive(Clone, Deserialize)]
+pub struct UserEditRequest {
+    // pub user_id: String,
+    pub role: Option<String>,
+    pub last_name: Option<String>,
+    pub first_name: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub tg_account: Option<String>,
+}

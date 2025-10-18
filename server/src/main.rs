@@ -6,18 +6,26 @@ mod metrics;
 mod routes;
 mod tg_bot;
 
+use axum::routing::delete;
+use routes::auth::*;
+use routes::events::*;
+use routes::locations::*;
+use routes::organizers::*;
+use routes::users::*;
+
+use auth::AuthService;
 use config::AppConfig;
 use domain::entities::event::Event;
 use domain::entities::identifiers::CategoryID;
+use infrastructure::repositories::seaorm::seaorm_organizer_repository::SeaormOrganizerRepository;
 use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
 use infrastructure::repositories::seaorm::{
     seaorm_category_repository::SeaormCategoryRepository,
     seaorm_event_repository::SeaormEventRepository,
     seaorm_location_repository::SeaormLocationRepository,
 };
-use routes::*;
-use auth::AuthService;
 use jwt::JWTService;
+use routes::*;
 use tg_bot::TelegramOTPService;
 
 use arc_swap::ArcSwap;
@@ -68,6 +76,7 @@ pub struct AppState {
     pub event_repository: Arc<RwLock<SeaormEventRepository>>,
     pub user_repository: Arc<RwLock<SeaormUserRepository>>,
     pub location_repository: Arc<RwLock<SeaormLocationRepository>>,
+    pub organizer_repository: Arc<RwLock<SeaormOrganizerRepository>>,
     pub category_repository: Arc<RwLock<SeaormCategoryRepository>>,
     auth_service: Arc<AuthService>,
 }
@@ -92,6 +101,7 @@ pub struct CategoriesResponse {
 pub enum AppError {
     NotFound,
     InternalServerError,
+    UnprocessableContent,
 }
 
 impl IntoResponse for AppError {
@@ -100,6 +110,9 @@ impl IntoResponse for AppError {
             AppError::NotFound => (StatusCode::NOT_FOUND, "Resource not found"),
             AppError::InternalServerError => {
                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+            }
+            AppError::UnprocessableContent => {
+                (StatusCode::UNPROCESSABLE_ENTITY, "Internal server error")
             }
         };
         (status, error_message).into_response()
@@ -137,6 +150,7 @@ async fn main() {
     let event_repository = Arc::new(RwLock::new(SeaormEventRepository::new(conn.clone())));
     let user_repository = Arc::new(RwLock::new(SeaormUserRepository::new(conn.clone())));
     let location_repository = Arc::new(RwLock::new(SeaormLocationRepository::new(conn.clone())));
+    let organizer_repository = Arc::new(RwLock::new(SeaormOrganizerRepository::new(conn.clone())));
     let category_repository = Arc::new(RwLock::new(SeaormCategoryRepository::new(conn.clone())));
     debug!("connected to db!");
     let sampler = Arc::new(Sampler::new(10));
@@ -151,6 +165,7 @@ async fn main() {
         event_repository,
         user_repository,
         location_repository,
+        organizer_repository,
         category_repository,
         auth_service: Arc::new(auth_service),
     };
@@ -223,10 +238,54 @@ async fn main() {
             "/api/v1/protected",
             get(protected_route).layer(middleware::from_fn(auth_middleware)),
         )
-        .route("/api/v1/events/create", post(create_event))
-        .route("/api/v1/events/edit", patch(edit_event))
+        //
+        .route(
+            "/api/v1/users/{user_id}",
+            get(find_user).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route(
+            "/api/v1/users/{user_id}",
+            delete(delete_user).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route(
+            "/api/v1/users/{user_id}",
+            patch(edit_user).layer(middleware::from_fn(auth_middleware)),
+        )
+        //
+        .route(
+            "/api/v1/organizers",
+            post(create_organizer).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route("/api/v1/organizers", get(get_organizers))
+        .route(
+            "/api/v1/organizers/{organizer_id}",
+            get(find_organizer_by_id),
+        )
+        //
+        .route(
+            "/api/v1/locations",
+            post(create_location).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route("/api/v1/locations", get(get_locations))
+        .route("/api/v1/locations/{location_id}", get(find_location_by_id))
+        //
+        .route(
+            "/api/v1/events",
+            post(create_event).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route(
+            "/api/v1/events/{event_id}",
+            patch(edit_event).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route("/api/v1/events/{event_id}", get(find_event))
+        .route(
+            "/api/v1/events/{event_id}",
+            delete(delete_event).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route("/api/v1/events/search", post(search_events))
         .route("/api/v1/events/{event_id}/image", get(serve_event_image))
         .route("/api/v1/events/categories", get(get_categories))
+        //
         .layer(trace_layer)
         .layer(middleware::from_fn(attach_request_id))
         .layer(cors)

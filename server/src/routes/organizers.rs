@@ -1,0 +1,99 @@
+use crate::{AppError, AppState};
+use application::use_cases::interfaces::AbstractUseCase;
+use application::use_cases::organizer::create_organizer_use_case::CreateOrganizerUseCase;
+use application::use_cases::organizer::find_organizer_use_case::FindOrganizerUseCase;
+use application::use_cases::organizer::search_organizers_use_case::SearchOrganizersUseCase;
+use axum::extract::{Json, Path, State};
+use axum::{extract::Query, Extension};
+use domain::dto::requests::organizer::OrganizerCreationRequest;
+use domain::entities::identifiers::OrganizerID;
+use domain::entities::organizer::Organizer;
+use infrastructure::logging::logger::LogLogger;
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::Ordering;
+use uuid::Uuid;
+
+#[derive(Deserialize)]
+pub struct OrganizersParams {
+    pub name: String,
+    pub page_number: usize,
+    pub page_size: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OrganizersResponse {
+    pub organizers: Vec<Organizer<i32>>,
+}
+
+pub async fn create_organizer(
+    Extension(request_id): Extension<Uuid>,
+    State(state): State<AppState>,
+    Json(request): Json<OrganizerCreationRequest>,
+) -> Result<Json<Organizer<i32>>, AppError> {
+    let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
+    let logger = LogLogger::new(rate).unwrap();
+    let organizer_repository = &*state.organizer_repository.read().await;
+    let create_use_case = CreateOrganizerUseCase::new(organizer_repository, &logger);
+    let organizer_id = create_use_case
+        .execute(request_id, request)
+        .await
+        .map_err(|_e| AppError::InternalServerError)?;
+
+    let find_use_case = FindOrganizerUseCase::new(organizer_repository, &logger);
+    let organizer_option = find_use_case
+        .execute(request_id, organizer_id)
+        .await
+        .map_err(|_e| AppError::InternalServerError)?;
+
+    match organizer_option {
+        Some(organizer) => Ok(Json(organizer)),
+        None => Err(AppError::InternalServerError),
+    }
+}
+
+pub async fn find_organizer_by_id(
+    Extension(request_id): Extension<Uuid>,
+    State(state): State<AppState>,
+    Path(raw_organizer_id): Path<i32>,
+) -> Result<Json<Organizer<i32>>, AppError> {
+    let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
+    let logger = LogLogger::new(rate).unwrap();
+    let organizer_repository = &*state.organizer_repository.read().await;
+    let organizer_id = OrganizerID::<i32>::new(raw_organizer_id);
+    let find_use_case = FindOrganizerUseCase::new(organizer_repository, &logger);
+    let organizer_option = find_use_case
+        .execute(request_id, organizer_id)
+        .await
+        .map_err(|_e| AppError::InternalServerError)?;
+
+    match organizer_option {
+        Some(organizer) => Ok(Json(organizer)),
+        None => Err(AppError::NotFound),
+    }
+}
+
+pub async fn get_organizers(
+    Extension(request_id): Extension<Uuid>,
+    State(state): State<AppState>,
+    Query(params): Query<OrganizersParams>,
+) -> Result<Json<OrganizersResponse>, AppError> {
+    let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
+    let logger = LogLogger::new(rate).unwrap();
+    let organizer_repository = &*state.organizer_repository.read().await;
+    let search_use_case = SearchOrganizersUseCase::new(organizer_repository, &logger);
+    let max_page_size = state.config.load().max_page_size;
+    let organizers: Vec<Organizer<i32>> = search_use_case
+        .execute(
+            request_id,
+            (
+                params.name,
+                params.page_number,
+                params.page_size,
+                max_page_size,
+            ),
+        )
+        .await
+        .map_err(|_e| AppError::InternalServerError)?;
+    let response = OrganizersResponse { organizers };
+    Ok(Json(response))
+}

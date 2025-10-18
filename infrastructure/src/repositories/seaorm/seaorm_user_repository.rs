@@ -77,7 +77,7 @@ impl UserRepository<i32> for SeaormUserRepository {
 
     async fn create(
         &self,
-        user_creation_data: UserCreationData,
+        user_creation_data: UserCreationData<i32>,
     ) -> Result<UserID<i32>, Box<dyn Error + Send + Sync>> {
         let new_user_active_model = UserActiveModel {
             role_id: Set(user_creation_data.role.to_int() as i32),
