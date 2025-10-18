@@ -8,10 +8,10 @@ pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,
     pub role_id: i32,
-    #[sea_orm(column_type = "Text")]
-    pub first_name: String,
-    #[sea_orm(column_type = "Text")]
-    pub last_name: String,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub first_name: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub last_name: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub email: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]

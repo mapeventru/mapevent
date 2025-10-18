@@ -16,7 +16,8 @@ use axum::{
 };
 use domain::dto::requests::event::{EventCreationRequest, EventEditRequest};
 use domain::entities::event::{Event, EventFilter};
-use domain::entities::identifiers::EventID;
+use domain::entities::identifiers::{EventID, UserID};
+use domain::entities::user::UserRole;
 use infrastructure::logging::logger::LogLogger;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -49,6 +50,7 @@ pub async fn search_events(
 #[axum::debug_handler]
 pub async fn create_event(
     Extension(request_id): Extension<Uuid>,
+    Extension(user_id): Extension<UserID<i32>>,
     State(state): State<AppState>,
     Json(creation_request): Json<EventCreationRequest>,
 ) -> Result<Json<EventID<i32>>, AppError> {
@@ -59,8 +61,9 @@ pub async fn create_event(
     let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
     let create_use_case = CreateEventUseCase::new(event_repository, &logger);
 
-    let user_id = todo!(); // TODO
-    let search_result = find_user_by_id_use_case.execute(request_id, user_id).await;
+    let search_result = find_user_by_id_use_case
+        .execute(request_id, (UserRole::System, user_id))
+        .await;
     let event_id = match search_result {
         Ok(Some(user)) => {
             let min_user_post_score = state.config.load().min_user_post_score;
@@ -83,6 +86,8 @@ pub async fn create_event(
 // #[axum::debug_handler]
 pub async fn edit_event(
     Extension(request_id): Extension<Uuid>,
+    Extension(user_id): Extension<UserID<i32>>,
+    Extension(user_role): Extension<UserRole>,
     State(state): State<AppState>,
     Path(event_id): Path<String>,
     Json(edit_request): Json<EventEditRequest>,
@@ -92,29 +97,17 @@ pub async fn edit_event(
         // ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
         AppError::UnprocessableContent
     })?;
-
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
     let logger = LogLogger::new(rate).unwrap();
     let event_repository = &*state.event_repository.read().await;
-    let user_repository = &*state.user_repository.read().await;
-    let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
     let edit_use_case = EditEventUseCase::new(event_repository, &logger);
-
-    let user_id = todo!(); // TODO
-    let search_result = find_user_by_id_use_case.execute(request_id, user_id).await;
-    let event_id = match search_result {
-        Ok(Some(user)) => {
-            let min_user_post_score = state.config.load().min_user_post_score;
-            edit_use_case
-                .execute(request_id, (event_id, edit_request))
-                .await
-                .map_err(|_e| AppError::InternalServerError)?
-        }
+    let edit_result = edit_use_case
+        .execute(request_id, (user_role, user_id, event_id, edit_request))
+        .await;
+    let event_id = match edit_result {
+        Ok(event_id) => event_id,
         Err(_e) => {
             return Err(AppError::InternalServerError);
-        }
-        _ => {
-            return Err(AppError::NotFound);
         }
     };
     let response = event_id;
@@ -184,6 +177,7 @@ pub async fn find_event(
 }
 pub async fn delete_event(
     Extension(request_id): Extension<Uuid>,
+    Extension(user_role): Extension<UserRole>,
     State(state): State<AppState>,
     Path(event_id): Path<String>,
 ) -> Result<Json<EventID<i32>>, AppError> {
@@ -199,7 +193,7 @@ pub async fn delete_event(
     })?;
 
     let event_id = remove_use_case
-        .execute(request_id, event_id)
+        .execute(request_id, (user_role, event_id))
         .await
         .map_err(|_e| AppError::InternalServerError)?;
 

@@ -48,34 +48,31 @@ impl ErrorHandlingUtils {
             error,
         }
     }
-    pub fn invalid_request_data_format(error_message: &str) -> ApiError {
+    pub fn invalid_request_data_format(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
+        let invalid_request_data_message =
+            format!("Error: invalid request data: ({})", error_message);
         ApiError {
-            code: 400,
-            message: String::from(error_message),
-            error: None,
+            code: 422,
+            message: invalid_request_data_message,
+            error: error,
         }
     }
-    pub fn invalid_request_data(error: Option<Box<dyn Error + Send + Sync>>) -> ApiError {
-        let invalid_request_data_message = "Error: invalid request data";
-        ApiError {
-            code: 400,
-            message: String::from(invalid_request_data_message),
-            error,
-        }
-    }
-    pub fn unauthorized_error() -> ApiError {
-        let unauthorized_message = "Error: not authenticated or token expired";
+    pub fn unauthorized_error(error_message: &str) -> ApiError {
+        let unauthorized_message = format!("Error: not authenticated: ({})", error_message);
         ApiError {
             code: 401,
             message: String::from(unauthorized_message),
             error: None,
         }
     }
-    pub fn forbidden_error() -> ApiError {
-        let forbdden_message = "Error: resource not allowed";
+    pub fn forbidden_error(error_message: &str) -> ApiError {
+        let forbidden_message = format!("Error: resource not allowed ({})", error_message);
         ApiError {
             code: 403,
-            message: String::from(forbdden_message),
+            message: String::from(forbidden_message),
             error: None,
         }
     }

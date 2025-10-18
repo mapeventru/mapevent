@@ -268,7 +268,7 @@ mod integration_tests {
         let remove_use_case = RemoveEventUseCase::new(&event_repo, &logger);
 
         let removed_id = remove_use_case
-            .execute(request_id, 1.into())
+            .execute(request_id, (UserRole::Moderator, 1.into()))
             .await
             .expect("Should succeed");
 
@@ -282,7 +282,7 @@ mod integration_tests {
         let remove_use_case = RemoveEventUseCase::new(&event_repo, &logger);
 
         let removed_id = remove_use_case
-            .execute(request_id, 1.into())
+            .execute(request_id, (UserRole::Moderator, 1.into()))
             .await
             .expect("Should succeed");
 

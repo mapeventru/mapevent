@@ -2,7 +2,10 @@ use crate::{logging::logger::Logger, use_cases::interfaces::AbstractUseCase};
 use async_trait::async_trait;
 use domain::{
     dto::{commands::user::OptionalUserCreationData, requests::user::UserEditRequest},
-    entities::identifiers::{Identifier, UserID},
+    entities::{
+        identifiers::{Identifier, UserID},
+        user::UserRole,
+    },
 };
 use domain::{
     errors::{ApiError, ErrorHandlingUtils},
@@ -60,13 +63,13 @@ impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger> EditUserUseCase<'
 
 #[async_trait]
 impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger>
-    AbstractUseCase<(UserID<ID>, UserEditRequest), UserID<ID>>
+    AbstractUseCase<(UserRole, UserID<ID>, UserEditRequest), UserID<ID>>
     for EditUserUseCase<'a, 'b, ID, R, L>
 {
     async fn execute(
         &self,
         request_id: Uuid,
-        (user_id, edit_request): (UserID<ID>, UserEditRequest),
+        (operator_role, user_id, edit_request): (UserRole, UserID<ID>, UserEditRequest),
     ) -> Result<UserID<ID>, ApiError> {
         let edit_data: OptionalUserCreationData<ID> =
             match OptionalUserCreationData::from_request(edit_request) {
@@ -94,19 +97,25 @@ impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger>
             }
         };
         if let Some(new_role) = edit_data.role {
+            if operator_role < UserRole::Moderator {
+                let err_msg = "current role doesn't allow role changes";
+                let e = ErrorHandlingUtils::forbidden_error(err_msg);
+                self.logger.warn(request_id, &e.message);
+                return Err(e);
+            }
             user.set_role(new_role);
         }
-        if let Some(new_first_name) = edit_data.first_name {
-            user.set_first_name(new_first_name);
+        if edit_data.first_name.is_some() ^ user.get_first_name().is_some() {
+            user.set_first_name(edit_data.first_name);
         }
-        if let Some(new_last_name) = edit_data.last_name {
-            user.set_last_name(new_last_name);
+        if edit_data.last_name.is_some() ^ user.get_last_name().is_some() {
+            user.set_last_name(edit_data.last_name);
         }
-        if let Some(new_phone) = edit_data.phone {
-            user.set_phone(Some(new_phone));
+        if edit_data.phone.is_some() ^ user.get_phone().is_some() {
+            user.set_phone(edit_data.phone);
         }
-        if let Some(new_email) = edit_data.email {
-            user.set_email(Some(new_email));
+        if edit_data.email.is_some() ^ user.get_email().is_some() {
+            user.set_email(edit_data.email);
         }
         if let Some(new_tg_account) = edit_data.tg_account {
             user.set_tg_account(new_tg_account);

@@ -1,11 +1,13 @@
 #[cfg(test)]
 mod integration_tests {
     use crate::utils::object_mothers::location_mother::LocationMother;
+    use crate::utils::object_mothers::user_mother::UserMother;
     use crate::utils::{use_case_mock_setup, TestContext};
     use application::use_cases::interfaces::AbstractUseCase;
     use application::use_cases::location::create_location_use_case::CreateLocationUseCase;
     use application::use_cases::location::find_location_use_case::FindLocationUseCase;
     use domain::entities::identifiers::LocationID;
+    use domain::entities::user::{User, UserRole};
     use domain::repositories::location_repository::LocationRepository;
     use infrastructure::logging::mock_logger::MockLogger;
     use infrastructure::repositories::seaorm::seaorm_location_repository::SeaormLocationRepository;
@@ -29,11 +31,16 @@ mod integration_tests {
     #[tokio::test]
     async fn test_location_create_success() {
         let (request_id, logger, repo, _ctx) = common_params().await;
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let creation_request = LocationMother::creation_request(1 as usize);
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
         let new_location_id = create_event_use_case
-            .execute(request_id, creation_request.clone())
+            .execute(
+                request_id,
+                (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+            )
             .await
             .expect("Should succeed");
 
@@ -43,12 +50,17 @@ mod integration_tests {
     #[tokio::test]
     async fn test_location_create_empty_address() {
         let (request_id, logger, repo, _ctx) = common_params().await;
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.address = "".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
         let result = create_event_use_case
-            .execute(request_id, creation_request.clone())
+            .execute(
+                request_id,
+                (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+            )
             .await;
 
         assert!(result.is_err());
@@ -57,12 +69,17 @@ mod integration_tests {
     #[tokio::test]
     async fn test_location_create_latitude_underflow() {
         let (request_id, logger, repo, _ctx) = common_params().await;
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.latitude = "-91".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
         let result = create_event_use_case
-            .execute(request_id, creation_request.clone())
+            .execute(
+                request_id,
+                (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+            )
             .await;
 
         assert!(result.is_err());
@@ -71,12 +88,17 @@ mod integration_tests {
     #[tokio::test]
     async fn test_location_create_latitude_overflow() {
         let (request_id, logger, repo, _ctx) = common_params().await;
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.latitude = "91".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
         let result = create_event_use_case
-            .execute(request_id, creation_request.clone())
+            .execute(
+                request_id,
+                (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+            )
             .await;
 
         assert!(result.is_err());
@@ -85,12 +107,17 @@ mod integration_tests {
     #[tokio::test]
     async fn test_location_create_longitude_underflow() {
         let (request_id, logger, repo, _ctx) = common_params().await;
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.longitude = "-181".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
         let result = create_event_use_case
-            .execute(request_id, creation_request.clone())
+            .execute(
+                request_id,
+                (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+            )
             .await;
 
         assert!(result.is_err());
@@ -99,12 +126,17 @@ mod integration_tests {
     #[tokio::test]
     async fn test_location_create_longitude_overflow() {
         let (request_id, logger, repo, _ctx) = common_params().await;
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.longitude = "181".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
         let result = create_event_use_case
-            .execute(request_id, creation_request.clone())
+            .execute(
+                request_id,
+                (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+            )
             .await;
 
         assert!(result.is_err());

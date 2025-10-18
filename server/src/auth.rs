@@ -4,7 +4,10 @@ use application::use_cases::interfaces::AbstractUseCase;
 use application::use_cases::user::create_user_use_case::CreateUserUseCase;
 use application::use_cases::user::find_user_by_tg_account_use_case::FindUserByTgAccountUseCase;
 use domain::dto::requests::user::UserCreationRequest;
+use domain::entities::identifiers::UserID;
 use domain::entities::tg_account::TgAccount;
+use domain::entities::user::UserRole;
+use domain::errors::{ApiError, ErrorHandlingUtils};
 use infrastructure::logging::mock_logger::MockLogger;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -28,7 +31,7 @@ pub struct LoginResponse {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct OTPRequest {
     pub username: String,
-    pub user_id: Option<i32>,
+    // pub user_id: Option<i32>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -46,24 +49,14 @@ pub struct AuthService {
 
 #[derive(Clone)]
 struct User {
-    pub id: i32,
-    pub username: String,
-    pub telegram_username: Option<String>,
+    pub id: UserID<i32>,
+    pub role: UserRole,
+    pub _tg_account: TgAccount,
 }
 
 impl AuthService {
     pub fn new(jwt_service: JWTService, telegram_service: TelegramOTPService) -> Self {
         let users = HashMap::new();
-        // // Add some sample users
-        // users.insert(
-        //     "user1".to_string(),
-        //     User {
-        //         id: "user1".to_string(),
-        //         username: "noojeetso".to_string(),
-        //         telegram_username: Some("noojeetso".to_string()),
-        //     },
-        // );
-
         Self {
             jwt_service: Arc::new(jwt_service),
             telegram_service: Arc::new(telegram_service),
@@ -73,8 +66,7 @@ impl AuthService {
 
     pub async fn request_otp(
         &self,
-        username: &str,
-        user_id: i32,
+        tg_account_raw: &str,
         user_repo: std::sync::Arc<
             tokio::sync::RwLock<
                 infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
@@ -82,69 +74,76 @@ impl AuthService {
         >,
         request_id: Uuid,
     ) -> Result<OTPResponse, Box<dyn std::error::Error>> {
-        // let users = self.users.read().await;
         let repo = &*user_repo.write().await;
         let use_case = FindUserByTgAccountUseCase::new(repo, &MockLogger);
-
-        debug!("username: {}", username);
-        let tg_account = TgAccount::new(username)?;
-        let res = use_case.execute(request_id, tg_account).await;
-        let id = match res {
+        debug!("tg_account_raw: {}", tg_account_raw);
+        let tg_account = TgAccount::new(tg_account_raw)?;
+        let res = use_case.execute(request_id, tg_account.clone()).await;
+        let user = match res {
             Ok(user_option) => match user_option {
-                Some(user) => *user.get_id().inner(),
+                Some(user) => user,
                 None => {
-                    let use_case = CreateUserUseCase::new(repo, &MockLogger);
-                    let user_creation_request = UserCreationRequest::new(
-                        username.to_owned(),
-                        username.to_owned(),
-                        None,
-                        None,
-                        username.to_owned(),
-                    );
-                    let creation_result = use_case.execute(request_id, user_creation_request).await;
-                    let new_id = match creation_result {
+                    let creation_use_case = CreateUserUseCase::new(repo, &MockLogger);
+                    let user_creation_request =
+                        UserCreationRequest::new(None, None, None, None, tg_account.0.to_owned());
+                    let creation_result = creation_use_case
+                        .execute(request_id, user_creation_request)
+                        .await;
+                    let _new_id = match creation_result {
                         Ok(new_id) => new_id,
                         Err(e) => return Err(Box::new(e)),
                     };
-                    *new_id.inner()
+                    if let Ok(Some(created_user)) =
+                        use_case.execute(request_id, tg_account.clone()).await
+                    {
+                        created_user
+                    } else {
+                        let e = ErrorHandlingUtils::application_error("search event error", None);
+                        return Err(Box::new(e));
+                    }
                 }
             },
             Err(e) => return Err(Box::new(e)),
         };
+
         let mut users = self.users.write().await;
         users.insert(
-            id,
+            *user.get_id().inner(),
             User {
-                id,
-                username: username.to_string(),
-                telegram_username: Some(username.to_string()),
+                id: user.get_id().clone(),
+                role: user.get_role(),
+                _tg_account: user.get_tg_account().clone(),
             },
         );
-        if let Some(user) = users.get(&user_id) {
-            if let Some(registered_tg_username) = &user.telegram_username {
-                if registered_tg_username != username {
-                    return Ok(OTPResponse {
-                        success: false,
-                        message: "Telegram username doesn't match registered username".to_string(),
-                    });
-                }
+        if let Some(user) = users.get(user.get_id().inner()) {
+            // if let Some(registered_tg_username) = &user.tg_account {
+            // if registered_tg_username != username {
+            //     return Ok(OTPResponse {
+            //         success: false,
+            //         message: "Telegram username doesn't match registered username".to_string(),
+            //     });
+            // }
 
-                match self.telegram_service.send_otp(username, user_id).await {
-                    Ok(_) => Ok(OTPResponse {
-                        success: true,
-                        message: format!("OTP sent to @{}", username),
-                    }),
-                    Err(e) => Ok(OTPResponse {
-                        success: false,
-                        message: format!("Failed to send OTP: {}", e),
-                    }),
-                }
-            } else {
-                Ok(OTPResponse {
+            match self
+                .telegram_service
+                .send_otp(tg_account, user.id.clone(), user.role)
+                .await
+            {
+                Ok(_) => Ok(OTPResponse {
+                    success: true,
+                    message: format!("OTP sent to {}", tg_account_raw),
+                }),
+                Err(e) => Ok(OTPResponse {
                     success: false,
-                    message: "No Telegram username registered for this user".to_string(),
-                })
+                    message: format!("Failed to send OTP: {}", e),
+                }),
             }
+            // } else {
+            //     Ok(OTPResponse {
+            //         success: false,
+            //         message: "No Telegram username registered for this user".to_string(),
+            //     })
+            // }
         } else {
             Ok(OTPResponse {
                 success: false,
@@ -155,37 +154,34 @@ impl AuthService {
 
     pub async fn login(
         &self,
-        username: &str,
+        raw_username: &str,
         otp_code: &str,
     ) -> Result<Option<LoginResponse>, Box<dyn std::error::Error>> {
-        match self.telegram_service.verify_otp(username, otp_code).await {
-            Ok(Some(user_id)) => match self.jwt_service.generate_token(user_id) {
-                Ok(token) => Ok(Some(LoginResponse { token, user_id })),
-                Err(_) => Ok(None),
-            },
+        let tg_account = TgAccount::new(format!("@{}", raw_username).as_str()).map_err(|e| {
+            ErrorHandlingUtils::application_error(format!("{}", e).as_str(), Some(Box::new(e)))
+        })?;
+
+        match self
+            .telegram_service
+            .verify_otp(&tg_account, otp_code)
+            .await
+        {
+            Ok(Some((user_id, user_role))) => {
+                match self.jwt_service.generate_token(user_id.clone(), user_role) {
+                    Ok(token) => Ok(Some(LoginResponse {
+                        token,
+                        user_id: *user_id.inner(),
+                    })),
+                    Err(_) => Ok(None),
+                }
+            }
             Ok(None) => Ok(None),
             Err(e) => Err(e),
         }
     }
 
-    pub fn verify_token(&self, token: &str) -> Result<String, crate::jwt::JWTError> {
-        self.jwt_service.extract_user_id_from_token(token)
-    }
-    pub async fn add_user(
-        &self,
-        user_id: i32,
-        username: String,
-        telegram_username: Option<String>,
-    ) {
-        let mut users = self.users.write().await;
-        users.insert(
-            user_id,
-            User {
-                id: user_id,
-                username,
-                telegram_username,
-            },
-        );
+    pub fn verify_token(&self, token: &str) -> Result<(UserID<i32>, UserRole), ApiError> {
+        self.jwt_service.extract_user_info_from_token(token)
     }
 
     // // Method to get user by Telegram username

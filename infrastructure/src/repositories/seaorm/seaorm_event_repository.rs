@@ -19,6 +19,7 @@ use log::trace;
 use sea_orm::prelude::*;
 use sea_orm::ActiveValue::Set;
 use sea_orm::DbBackend;
+use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
 use sea_orm::Statement;
 use sea_orm::TransactionTrait;
@@ -343,7 +344,6 @@ impl EventRepository<i32> for SeaormEventRepository {
 
     async fn search_events<'a>(
         &self,
-        // max_radius_km: f64,
         filter: &'a EventFilter,
     ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
         let search_path = get_search_path(&self.db).await.unwrap();
@@ -370,15 +370,12 @@ impl EventRepository<i32> for SeaormEventRepository {
             condition = condition
                 .add(events::Column::LocationId.eq(*location_filter.target_location_id.inner()));
         }
+        let target_coordinates = &filter.coordinate_filter.target_coordinates;
         if let Some(max_distance_km) = filter.coordinate_filter.distance_km {
             let raw_sql = format!(
                 "ST_DWithin(location::geography, ST_MakePoint({}, {})::geography, {})",
-                filter
-                    .coordinate_filter
-                    .target_coordinates
-                    .get_longitude()
-                    .0,
-                filter.coordinate_filter.target_coordinates.get_latitude().0,
+                target_coordinates.get_longitude().0,
+                target_coordinates.get_latitude().0,
                 max_distance_km * 1000.0
             );
             condition = condition.add(Expr::cust(raw_sql));
@@ -417,6 +414,14 @@ impl EventRepository<i32> for SeaormEventRepository {
                     locations::Relation::Events.def().rev(),
                 )
                 .filter(condition)
+                .offset(offset)
+                .limit(limit)
+                .order_by_asc(Expr::cust(format!(
+                    // "ST_Distance(location, ST_GeomFromText('POINT({} {})', 4326))",
+                    "ST_Distance(location::geography, ST_MakePoint({}, {})::geography)",
+                    target_coordinates.get_longitude().0,
+                    target_coordinates.get_latitude().0,
+                )))
                 .all(&self.db)
                 .await?;
         }

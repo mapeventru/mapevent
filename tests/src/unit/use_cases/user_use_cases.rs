@@ -7,6 +7,7 @@ mod unit_tests {
     use application::use_cases::user::find_user_use_case::FindUserUseCase;
     use application::use_cases::user::remove_user_use_case::RemoveUserUseCase;
     use domain::entities::identifiers::{Identifier, UserID};
+    use domain::entities::user::UserRole;
     use domain::repositories::user_repository::MockUserRepository;
     use infrastructure::logging::mock_logger::MockLogger;
 
@@ -45,7 +46,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "".to_owned();
+        user_creation_request.first_name = Some("".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -62,7 +63,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "".to_owned();
+        user_creation_request.last_name = Some("".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -79,7 +80,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "Bo".to_owned();
+        user_creation_request.first_name = Some("Bo".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -96,7 +97,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "Bo".to_owned();
+        user_creation_request.last_name = Some("Bo".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -113,7 +114,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned();
+        user_creation_request.first_name = Some("thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -130,7 +131,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned();
+        user_creation_request.last_name = Some("thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -215,7 +216,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "John123".to_owned();
+        user_creation_request.first_name = Some("John123".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -232,7 +233,7 @@ mod unit_tests {
         });
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "Smith123".to_owned();
+        user_creation_request.last_name = Some("Smith123".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = block_on(create_user_use_case.execute(request_id, user_creation_request));
@@ -250,9 +251,10 @@ mod unit_tests {
         let user_id = UserID::new(1);
         let expected_user = UserMother::<i32>::entity(*user_id.inner());
 
-        let new_user = block_on(find_user_use_case.execute(request_id, user_id))
-            .expect("Should succeed")
-            .expect("Should succeed");
+        let new_user =
+            block_on(find_user_use_case.execute(request_id, (UserRole::Moderator, user_id)))
+                .expect("Should succeed")
+                .expect("Should succeed");
 
         assert!(new_user.eq(&expected_user));
     }
@@ -265,7 +267,8 @@ mod unit_tests {
         let user_id = UserID::new(1);
 
         let found =
-            block_on(find_user_use_case.execute(request_id, user_id)).expect("Should succeed");
+            block_on(find_user_use_case.execute(request_id, (UserRole::Moderator, user_id)))
+                .expect("Should succeed");
 
         assert_eq!(found.is_none(), true);
     }
@@ -277,8 +280,11 @@ mod unit_tests {
         let user_id = UserID::new(1);
         let remove_use_case = RemoveUserUseCase::new(&repo, &logger);
 
-        let removed_id =
-            block_on(remove_use_case.execute(request_id, user_id.clone())).expect("Should succeed");
+        let removed_id = block_on(remove_use_case.execute(
+            request_id,
+            (user_id.clone(), UserRole::Default, user_id.clone()),
+        ))
+        .expect("Should succeed");
 
         assert_eq!(removed_id, user_id);
     }

@@ -2,7 +2,11 @@ use crate::{logging::logger::Logger, use_cases::interfaces::AbstractUseCase};
 use async_trait::async_trait;
 use domain::{
     dto::{commands::event::OptionalEventCreationData, requests::event::EventEditRequest},
-    entities::identifiers::{EventID, Identifier},
+    entities::{
+        event::EventStatus,
+        identifiers::{EventID, Identifier, UserID},
+        user::UserRole,
+    },
     errors::{ApiError, ErrorHandlingUtils},
     repositories::event_repository::EventRepository,
 };
@@ -93,7 +97,8 @@ where
 // }
 
 #[async_trait]
-impl<'a, 'b, ID, R, L> AbstractUseCase<(EventID<ID>, EventEditRequest), EventID<ID>>
+impl<'a, 'b, ID, R, L>
+    AbstractUseCase<(UserRole, UserID<ID>, EventID<ID>, EventEditRequest), EventID<ID>>
     for EditEventUseCase<'a, 'b, ID, R, L>
 where
     ID: Identifier,
@@ -103,7 +108,12 @@ where
     async fn execute(
         &self,
         request_id: Uuid,
-        (event_id, edit_request): (EventID<ID>, EventEditRequest),
+        (user_role, user_id, event_id, edit_request): (
+            UserRole,
+            UserID<ID>,
+            EventID<ID>,
+            EventEditRequest,
+        ),
     ) -> Result<EventID<ID>, ApiError> {
         let edit_data: OptionalEventCreationData<ID> =
             match OptionalEventCreationData::from_request(edit_request) {
@@ -130,8 +140,35 @@ where
                 return Err(ErrorHandlingUtils::client_error(err_msg, None));
             }
         };
+        if user_role < UserRole::Moderator && user_id != *event.get_user_id() {
+            let err_msg = "Failed to edit event: nor moderator nor creator";
+            self.logger.warn(request_id, err_msg);
+            return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+        }
         if let Some(new_title) = edit_data.title {
             event.set_title(new_title);
+        }
+        if let Some(new_status) = edit_data.status {
+            if new_status == EventStatus::Published && user_role < UserRole::Moderator {
+                let err_msg = "Failed to change event status: not a moderator";
+                self.logger.warn(request_id, err_msg);
+                return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+            }
+            event.set_status(new_status);
+        } else {
+            event.set_status(EventStatus::OnModeration);
+        }
+        if let Some(new_categories) = edit_data.category_ids {
+            event.set_category_ids(new_categories);
+        }
+        if let Some(new_location_id) = edit_data.location_id {
+            event.set_location_id(new_location_id);
+        }
+        if let Some(new_organizer_id) = edit_data.organizer_id {
+            event.set_organizer_id(new_organizer_id);
+        }
+        if let Some(new_coordinates) = edit_data.coordinates {
+            event.set_coordinates(new_coordinates);
         }
         if let Some(new_description) = edit_data.description {
             if new_description.is_empty() {

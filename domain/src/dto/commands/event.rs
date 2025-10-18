@@ -67,12 +67,10 @@ impl<ID: Identifier> EventCreationData<ID> {
             ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
         })?;
         let latitude = Latitude::new(raw_latitude).map_err(|e| {
-            // let err_msg = format!("'{}'", e);
-            ErrorHandlingUtils::invalid_request_data(Some(Box::new(e)))
+            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
         })?;
         let longitude = Longitude::new(raw_longitude).map_err(|e| {
-            // let err_msg = format!("'{}'", e);
-            ErrorHandlingUtils::invalid_request_data(Some(Box::new(e)))
+            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
         })?;
         let coordinates = Coordinates::new(latitude, longitude);
         let start_datetime = DateTime::parse_from_rfc3339(&request.start_datetime)
@@ -160,10 +158,9 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
         request: EventEditRequest,
     ) -> Result<OptionalEventCreationData<ID>, ApiError> {
         let status = if let Some(request_status) = &request.status {
-            Some(
-                EventStatus::from_string(request_status)
-                    .map_err(|err_msg| ErrorHandlingUtils::invalid_request_data_format(&err_msg))?,
-            )
+            Some(EventStatus::from_string(request_status).map_err(|err_msg| {
+                ErrorHandlingUtils::invalid_request_data_format(&err_msg, None)
+            })?)
         } else {
             None
         };
@@ -218,8 +215,7 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
                 ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
             })?;
             Some(Latitude::new(raw_latitude).map_err(|e| {
-                // let err_msg = format!("'{}'", e);
-                ErrorHandlingUtils::invalid_request_data(Some(Box::new(e)))
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
             })?)
         } else {
             None
@@ -234,8 +230,7 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
                 ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
             })?;
             Some(Longitude::new(raw_longitude).map_err(|e| {
-                // let err_msg = format!("'{}'", e);
-                ErrorHandlingUtils::invalid_request_data(Some(Box::new(e)))
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
             })?)
         } else {
             None

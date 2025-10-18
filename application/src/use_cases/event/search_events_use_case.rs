@@ -55,7 +55,9 @@ where
             &format!("Events search request with filter: {:?}", filter),
         );
         if let Some(ref mut distance_km) = filter.coordinate_filter.distance_km {
-            *distance_km = f64::max(*distance_km, max_radius_km);
+            *distance_km = f64::min(*distance_km, max_radius_km);
+        } else {
+            filter.coordinate_filter.distance_km = Some(max_radius_km);
         }
         filter.page_size = usize::max(filter.page_size, max_page_size);
         let result_events = self.event_repository.search_events(&filter).await;

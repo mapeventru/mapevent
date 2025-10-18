@@ -1,7 +1,10 @@
 use crate::{logging::logger::Logger, use_cases::interfaces::AbstractUseCase};
 use async_trait::async_trait;
 use domain::{
-    entities::identifiers::{EventID, Identifier},
+    entities::{
+        identifiers::{EventID, Identifier},
+        user::UserRole,
+    },
     errors::{ApiError, ErrorHandlingUtils},
     repositories::event_repository::EventRepository,
 };
@@ -35,7 +38,7 @@ where
 }
 
 #[async_trait]
-impl<'a, 'b, ID, R, L> AbstractUseCase<EventID<ID>, EventID<ID>>
+impl<'a, 'b, ID, R, L> AbstractUseCase<(UserRole, EventID<ID>), EventID<ID>>
     for RemoveEventUseCase<'a, 'b, ID, R, L>
 where
     ID: Identifier,
@@ -45,12 +48,17 @@ where
     async fn execute(
         &self,
         request_id: Uuid,
-        event_id: EventID<ID>,
+        (user_role, event_id): (UserRole, EventID<ID>),
     ) -> Result<EventID<ID>, ApiError> {
         self.logger.info(
             request_id,
             &format!("Event[{:?}] removal request", event_id),
         );
+        if user_role < UserRole::Moderator {
+            let err_msg = "Failed to remove event: not a moderator";
+            self.logger.warn(request_id, err_msg);
+            return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+        }
         let removal_result = self.repository.delete(event_id.clone()).await;
         match removal_result {
             Ok(id) => {

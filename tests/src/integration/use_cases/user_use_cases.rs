@@ -7,6 +7,7 @@ mod integration_tests {
     use application::use_cases::user::find_user_use_case::FindUserUseCase;
     use application::use_cases::user::remove_user_use_case::RemoveUserUseCase;
     use domain::entities::identifiers::UserID;
+    use domain::entities::user::UserRole;
     use domain::repositories::user_repository::UserRepository;
     use infrastructure::{
         logging::mock_logger::MockLogger,
@@ -49,8 +50,9 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "".to_owned();
-        let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
+        user_creation_request.first_name = Some("".to_owned());
+        let create_user_use_case: CreateUserUseCase<'_, '_, i32, SeaormUserRepository, MockLogger> =
+            CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
             .execute(request_id, user_creation_request)
@@ -64,7 +66,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "".to_owned();
+        user_creation_request.last_name = Some("".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -79,7 +81,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "Bo".to_owned();
+        user_creation_request.first_name = Some("Bo".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -94,7 +96,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "Bo".to_owned();
+        user_creation_request.last_name = Some("Bo".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -109,7 +111,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned();
+        user_creation_request.first_name = Some("thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -124,7 +126,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned();
+        user_creation_request.last_name = Some("thischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpassnotthischaractersusernamethatpass".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -199,7 +201,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.first_name = "John123".to_owned();
+        user_creation_request.first_name = Some("John123".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -214,7 +216,7 @@ mod integration_tests {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let user_id = UserID::new(1);
         let mut user_creation_request = UserMother::creation_request(*user_id.inner());
-        user_creation_request.last_name = "Smith123".to_owned();
+        user_creation_request.last_name = Some("Smith123".to_owned());
         let create_user_use_case = CreateUserUseCase::new(&repo, &logger);
 
         let result = create_user_use_case
@@ -233,7 +235,7 @@ mod integration_tests {
         let expected_user = UserMother::<i32>::entity(*user_id.inner());
 
         let new_user = find_user_use_case
-            .execute(request_id, user_id)
+            .execute(request_id, (UserRole::Moderator, user_id))
             .await
             .expect("Should succeed")
             .expect("Should succeed");
@@ -248,7 +250,7 @@ mod integration_tests {
         let user_id = UserID::new(1);
 
         let found = find_user_use_case
-            .execute(request_id, user_id)
+            .execute(request_id, (UserRole::Moderator, user_id))
             .await
             .expect("Should succeed");
 
@@ -262,7 +264,10 @@ mod integration_tests {
         let remove_use_case = RemoveUserUseCase::new(&repo, &logger);
 
         let removed_id = remove_use_case
-            .execute(request_id, user_id.clone())
+            .execute(
+                request_id,
+                (user_id.clone(), UserRole::Default, user_id.clone()),
+            )
             .await
             .expect("Should succeed");
 

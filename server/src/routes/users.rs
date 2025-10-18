@@ -7,7 +7,7 @@ use axum::extract::{Json, Path, State};
 use axum::Extension;
 use domain::dto::requests::user::UserEditRequest;
 use domain::entities::identifiers::UserID;
-use domain::entities::user::User;
+use domain::entities::user::{User, UserRole};
 // use domain::errors::ErrorHandlingUtils;
 use infrastructure::logging::logger::LogLogger;
 use std::str::FromStr;
@@ -17,6 +17,7 @@ use uuid::Uuid;
 // #[axum::debug_handler]
 pub async fn edit_user(
     Extension(request_id): Extension<Uuid>,
+    Extension(user_role): Extension<UserRole>,
     State(state): State<AppState>,
     Path(raw_user_id): Path<String>,
     Json(edit_request): Json<UserEditRequest>,
@@ -29,7 +30,7 @@ pub async fn edit_user(
     let user_id = UserID::from_str(&raw_user_id).map_err(|_e| AppError::UnprocessableContent)?;
 
     let user_id = edit_use_case
-        .execute(request_id, (user_id, edit_request))
+        .execute(request_id, (user_role, user_id, edit_request))
         .await
         .map_err(|_e| AppError::InternalServerError)?;
 
@@ -39,6 +40,7 @@ pub async fn edit_user(
 
 pub async fn find_user(
     Extension(request_id): Extension<Uuid>,
+    Extension(user_role): Extension<UserRole>,
     State(state): State<AppState>,
     Path(user_id): Path<String>,
 ) -> Result<Json<User<i32>>, AppError> {
@@ -50,7 +52,7 @@ pub async fn find_user(
     let user_id = UserID::<i32>::from_str(&user_id).map_err(|_e| AppError::UnprocessableContent)?;
 
     let user_option = find_use_case
-        .execute(request_id, user_id)
+        .execute(request_id, (user_role, user_id))
         .await
         .map_err(|_e| AppError::NotFound)?;
 
@@ -62,6 +64,8 @@ pub async fn find_user(
 
 pub async fn delete_user(
     Extension(request_id): Extension<Uuid>,
+    Extension(operator_id): Extension<UserID<i32>>,
+    Extension(user_role): Extension<UserRole>,
     State(state): State<AppState>,
     Path(user_id): Path<String>,
 ) -> Result<Json<UserID<i32>>, AppError> {
@@ -77,7 +81,7 @@ pub async fn delete_user(
     })?;
 
     let user_id = remove_use_case
-        .execute(request_id, user_id)
+        .execute(request_id, (operator_id, user_role, user_id))
         .await
         .map_err(|_e| AppError::NotFound)?;
 

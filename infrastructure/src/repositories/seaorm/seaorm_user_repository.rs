@@ -81,8 +81,8 @@ impl UserRepository<i32> for SeaormUserRepository {
     ) -> Result<UserID<i32>, Box<dyn Error + Send + Sync>> {
         let new_user_active_model = UserActiveModel {
             role_id: Set(user_creation_data.role.to_int() as i32),
-            first_name: Set(user_creation_data.first_name.0),
-            last_name: Set(user_creation_data.last_name.0),
+            first_name: Set(user_creation_data.first_name.map(|e| e.0.clone())),
+            last_name: Set(user_creation_data.last_name.map(|e| e.0.clone())),
             email: Set(user_creation_data.email.map(|e| e.0)),
             phone: Set(user_creation_data.phone.map(|p| p.0)),
             tg_account: Set(user_creation_data.tg_account.0),
@@ -100,8 +100,8 @@ impl UserRepository<i32> for SeaormUserRepository {
         let updated_user_active_model = UserActiveModel {
             id: Set(*user.get_id().inner()),
             role_id: Set(user.get_role().to_int() as i32),
-            first_name: Set(user.get_first_name().0.clone()),
-            last_name: Set(user.get_last_name().0.clone()),
+            first_name: Set(user.get_first_name().map(|e| e.0.clone())),
+            last_name: Set(user.get_last_name().map(|e| e.0.clone())),
             email: Set(user.get_email().map(|e| e.0.clone())),
             phone: Set(user.get_phone().map(|p| p.0.clone())),
             tg_account: Set(user.get_tg_account().0.clone()),

@@ -2,8 +2,8 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct UserCreationRequest {
-    pub last_name: String,
-    pub first_name: String,
+    pub last_name: Option<String>,
+    pub first_name: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
     pub tg_account: String,
@@ -11,8 +11,8 @@ pub struct UserCreationRequest {
 
 impl UserCreationRequest {
     pub fn new(
-        last_name: String,
-        first_name: String,
+        last_name: Option<String>,
+        first_name: Option<String>,
         email: Option<String>,
         phone: Option<String>,
         tg_account: String,

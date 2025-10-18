@@ -19,8 +19,8 @@ impl<ID: Identifier> UserMother<ID> {
     }
     pub fn creation_request(id: ID) -> UserCreationRequest {
         UserCreationRequest::new(
-            "John".to_owned(),
-            "Smith".to_owned(),
+            Some("John".to_owned()),
+            Some("Smith".to_owned()),
             Some(format!("abc{:#?}@efg.com", id)),
             Some("+7 123-456-7890".to_owned()),
             "@tg_username".to_owned(),

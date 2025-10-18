@@ -19,7 +19,7 @@ pub struct EventCreationPolicy;
 impl EventCreationPolicy {
     pub fn can_create_event<ID: Identifier>(user: &User<ID>, min_rating: u32) -> bool {
         match user.get_role() {
-            UserRole::AdAgent | UserRole::Moderator => true,
+            UserRole::AdAgent | UserRole::Moderator | UserRole::System => true,
             UserRole::Default => user.get_rating() >= min_rating,
         }
     }
@@ -74,8 +74,7 @@ where
             }
         };
         if !EventCreationPolicy::can_create_event(&user, min_rating) {
-            let mut e = ErrorHandlingUtils::forbidden_error();
-            e.add_message_prefix("Failed to create Event");
+            let e = ErrorHandlingUtils::forbidden_error("user can't create new event");
             self.logger.warn(request_id, &e.get_error_message());
             return Err(e);
         }

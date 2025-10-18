@@ -268,7 +268,8 @@ mod unit_tests {
         let remove_use_case = RemoveEventUseCase::new(&event_repo, &logger);
 
         let removed_id =
-            block_on(remove_use_case.execute(request_id, 0.into())).expect("Should succeed");
+            block_on(remove_use_case.execute(request_id, (UserRole::Moderator, 0.into())))
+                .expect("Should succeed");
 
         assert_eq!(removed_id, 0.into());
     }

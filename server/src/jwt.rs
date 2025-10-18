@@ -1,13 +1,17 @@
 use chrono::{Duration, Utc};
+use domain::entities::{identifiers::UserID, user::UserRole};
+use domain::errors::{ApiError, ErrorHandlingUtils};
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use std::env;
+use std::str::FromStr;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
-    pub sub: String, // User ID
-    pub exp: usize,  // Expiration time
-    pub iat: usize,  // Issued at
+    pub user_id: String, // User ID
+    pub role: String,    // User Role
+    pub exp: usize,      // Expiration time
+    pub iat: usize,      // Issued at
 }
 
 #[derive(Debug)]
@@ -15,6 +19,17 @@ pub enum JWTError {
     InvalidToken,
     ExpiredToken,
     CreationError,
+}
+
+impl std::fmt::Display for JWTError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let str_name = match self {
+            Self::InvalidToken => "InvalidToken",
+            Self::ExpiredToken => "ExpiredToken",
+            Self::CreationError => "CreationError",
+        };
+        f.write_str(str_name)
+    }
 }
 
 pub struct JWTService {
@@ -40,12 +55,13 @@ impl JWTService {
         })
     }
 
-    pub fn generate_token(&self, user_id: i32) -> Result<String, JWTError> {
+    pub fn generate_token(&self, user_id: UserID<i32>, role: UserRole) -> Result<String, JWTError> {
         let now = Utc::now();
-        let exp = now + Duration::hours(24); // 24 hours expiration
+        let exp = now + Duration::hours(24);
 
         let claims = Claims {
-            sub: user_id.to_string(),
+            user_id: user_id.inner().to_string(),
+            role: role.to_str().to_owned(),
             exp: exp.timestamp() as usize,
             iat: now.timestamp() as usize,
         };
@@ -65,8 +81,22 @@ impl JWTService {
         Ok(token_data.claims)
     }
 
-    pub fn extract_user_id_from_token(&self, token: &str) -> Result<String, JWTError> {
-        let claims = self.verify_token(token)?;
-        Ok(claims.sub)
+    pub fn extract_user_info_from_token(
+        &self,
+        token: &str,
+    ) -> Result<(UserID<i32>, UserRole), ApiError> {
+        let claims = self.verify_token(token).map_err(|e| {
+            let err_msg = format!("JWTError: '{}'", e);
+            ErrorHandlingUtils::unauthorized_error(&err_msg)
+        })?;
+        let user_id = UserID::from_str(&claims.user_id).map_err(|e| {
+            let err_msg = format!("'{}'", e.message);
+            ErrorHandlingUtils::client_error(&err_msg, None)
+        })?;
+        let user_role = UserRole::from_str(claims.role.as_str()).map_err(|e| {
+            let err_msg = format!("'{}'", e);
+            ErrorHandlingUtils::client_error(&err_msg, None)
+        })?;
+        Ok((user_id, user_role))
     }
 }

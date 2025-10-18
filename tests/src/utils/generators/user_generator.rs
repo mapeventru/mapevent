@@ -42,8 +42,8 @@ impl<ID: Identifier> FakeEntity<ID> for User<ID> {
         };
         let rating = f64::max(0.0, normal.sample(&mut rng)) as u32;
         let creation_data = UserCreationData::new(
-            FirstName::new(&raw_first_name).unwrap(),
-            LastName::new(&raw_last_name).unwrap(),
+            Some(FirstName::new(&raw_first_name).unwrap()),
+            Some(LastName::new(&raw_last_name).unwrap()),
             Some(Email::new(&raw_email).unwrap()),
             Some(Phone::new(&raw_phone).unwrap()),
             TgAccount::new(&raw_tg_username).unwrap(),

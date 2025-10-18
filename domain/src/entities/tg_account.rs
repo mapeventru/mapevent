@@ -1,8 +1,8 @@
 use crate::validators::tg_validator::is_valid_tg_account;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Error, Formatter};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Hash)]
 pub struct TgAccount(pub String);
 
 impl TgAccount {

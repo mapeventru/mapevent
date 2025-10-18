@@ -16,8 +16,8 @@ use std::marker::PhantomData;
 #[optional_struct]
 pub struct UserCreationData<ID: Identifier> {
     pub role: UserRole,
-    pub first_name: FirstName,
-    pub last_name: LastName,
+    pub first_name: Option<FirstName>,
+    pub last_name: Option<LastName>,
     pub email: Option<Email>,
     pub phone: Option<Phone>,
     pub tg_account: TgAccount,
@@ -26,34 +26,63 @@ pub struct UserCreationData<ID: Identifier> {
 
 impl<ID: Identifier> UserCreationData<ID> {
     pub fn from_request(request: UserCreationRequest) -> Result<Self, ApiError> {
-        let first_name = FirstName::new(&request.first_name)
-            .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
-        let last_name = LastName::new(&request.last_name)
-            .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+        let first_name = request
+            .first_name
+            .map(|raw_first_name| {
+                FirstName::new(&raw_first_name).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
+            })
+            .transpose()?;
+
+        let last_name = request
+            .last_name
+            .map(|raw_last_name| {
+                LastName::new(&raw_last_name).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
+            })
+            .transpose()?;
+
         let email = request
             .email
             .map(|e| {
-                Email::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                Email::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
         let phone = request
             .phone
             .map(|e| {
-                Phone::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                Phone::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
-        let tg_account = TgAccount::new(&request.tg_account)
-            .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+        let tg_account = TgAccount::new(&request.tg_account).map_err(|e| {
+            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+        })?;
         Ok(UserCreationData::new(
             first_name, last_name, email, phone, tg_account,
         ))
     }
 
     pub fn new(
-        first_name: FirstName,
-        last_name: LastName,
+        first_name: Option<FirstName>,
+        last_name: Option<LastName>,
         email: Option<Email>,
         phone: Option<Phone>,
         tg_account: TgAccount,
@@ -80,25 +109,27 @@ impl<ID: Identifier> OptionalUserCreationData<ID> {
         let role = request
             .role
             .map(|role_name| {
-                UserRole::from_str(role_name.as_str())
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                UserRole::from_str(role_name.as_str()).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
 
         let first_name = if let Some(request_first_name) = request.first_name {
-            Some(
-                FirstName::new(&request_first_name)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?,
-            )
+            Some(FirstName::new(&request_first_name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?)
         } else {
             None
         };
 
         let last_name = if let Some(request_last_name) = request.last_name {
-            Some(
-                LastName::new(&request_last_name)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?,
-            )
+            Some(LastName::new(&request_last_name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?)
         } else {
             None
         };
@@ -106,23 +137,35 @@ impl<ID: Identifier> OptionalUserCreationData<ID> {
         let email = request
             .email
             .map(|e| {
-                Email::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                Email::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
         let phone = request
             .phone
             .map(|e| {
-                Phone::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                Phone::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
 
         let tg_account = request
             .tg_account
             .map(|e| {
-                TgAccount::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                TgAccount::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
 

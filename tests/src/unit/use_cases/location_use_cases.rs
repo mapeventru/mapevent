@@ -1,12 +1,14 @@
 #[cfg(test)]
 mod unit_tests {
     use crate::utils::object_mothers::location_mother::LocationMother;
+    use crate::utils::object_mothers::user_mother::UserMother;
     use crate::utils::use_case_mock_setup;
     use application::use_cases::interfaces::AbstractUseCase;
     use application::use_cases::location::create_location_use_case::CreateLocationUseCase;
     use application::use_cases::location::find_location_use_case::FindLocationUseCase;
     use domain::entities::identifiers::{Identifier, LocationID};
     use domain::entities::location::Location;
+    use domain::entities::user::{User, UserRole};
     use domain::repositories::location_repository::MockLocationRepository;
     use infrastructure::logging::mock_logger::MockLogger;
 
@@ -27,12 +29,16 @@ mod unit_tests {
             _ = Location::new(id.clone(), data.address, data.coordinates);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let creation_request = LocationMother::creation_request(0 as usize);
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
-        let new_location_id =
-            block_on(create_event_use_case.execute(request_id, creation_request.clone()))
-                .expect("Should succeed");
+        let new_location_id = block_on(create_event_use_case.execute(
+            request_id,
+            (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+        ))
+        .expect("Should succeed");
 
         assert_eq!(new_location_id, 0.into());
     }
@@ -45,11 +51,16 @@ mod unit_tests {
             _ = Location::new(id.clone(), data.address, data.coordinates);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.address = "".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
-        let result = block_on(create_event_use_case.execute(request_id, creation_request.clone()));
+        let result = block_on(create_event_use_case.execute(
+            request_id,
+            (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+        ));
 
         assert!(result.is_err());
     }
@@ -62,11 +73,16 @@ mod unit_tests {
             _ = Location::new(id.clone(), data.address, data.coordinates);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.latitude = "-91".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
-        let result = block_on(create_event_use_case.execute(request_id, creation_request.clone()));
+        let result = block_on(create_event_use_case.execute(
+            request_id,
+            (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+        ));
 
         assert!(result.is_err());
     }
@@ -79,11 +95,16 @@ mod unit_tests {
             _ = Location::new(id.clone(), data.address, data.coordinates);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.latitude = "91".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
-        let result = block_on(create_event_use_case.execute(request_id, creation_request.clone()));
+        let result = block_on(create_event_use_case.execute(
+            request_id,
+            (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+        ));
 
         assert!(result.is_err());
     }
@@ -96,11 +117,16 @@ mod unit_tests {
             _ = Location::new(id.clone(), data.address, data.coordinates);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.longitude = "-181".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
-        let result = block_on(create_event_use_case.execute(request_id, creation_request.clone()));
+        let result = block_on(create_event_use_case.execute(
+            request_id,
+            (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+        ));
 
         assert!(result.is_err());
     }
@@ -113,11 +139,16 @@ mod unit_tests {
             _ = Location::new(id.clone(), data.address, data.coordinates);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let mut creation_request = LocationMother::creation_request(0 as usize);
         creation_request.longitude = "181".to_owned();
         let create_event_use_case = CreateLocationUseCase::new(&repo, &logger);
 
-        let result = block_on(create_event_use_case.execute(request_id, creation_request.clone()));
+        let result = block_on(create_event_use_case.execute(
+            request_id,
+            (creation_request.clone(), user, User::<i32>::DEFAULT_RATING),
+        ));
 
         assert!(result.is_err());
     }

@@ -17,7 +17,9 @@ impl LocationCreationData {
     pub fn from_request(request: LocationCreationRequest) -> Result<Self, ApiError> {
         if request.address.trim().is_empty() {
             let err_msg = "address string shouldn't be empty";
-            return Err(ErrorHandlingUtils::invalid_request_data_format(err_msg));
+            return Err(ErrorHandlingUtils::invalid_request_data_format(
+                err_msg, None,
+            ));
         }
         let raw_latitude = request.latitude.parse::<f64>().map_err(|e| {
             let err_msg = format!(
@@ -34,12 +36,10 @@ impl LocationCreationData {
             ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
         })?;
         let latitude = Latitude::new(raw_latitude).map_err(|e| {
-            // let err_msg = format!("failed to create Latitude: '{}'", e);
-            ErrorHandlingUtils::invalid_request_data(Some(Box::new(e)))
+            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
         })?;
         let longitude = Longitude::new(raw_longitude).map_err(|e| {
-            // let err_msg = format!("failed to create Longitude: '{}'", e);
-            ErrorHandlingUtils::invalid_request_data(Some(Box::new(e)))
+            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
         })?;
         let coordinates = Coordinates::new(latitude, longitude);
         Ok(LocationCreationData::new(request.address, coordinates))

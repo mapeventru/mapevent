@@ -23,13 +23,9 @@ pub async fn request_otp(
             infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
         >,
     > = app_state.user_repository;
-    let user_id = match payload.user_id {
-        Some(id) => id,
-        None => 0,
-    };
     match app_state
         .auth_service
-        .request_otp(&payload.username, user_id, user_repo, request_id)
+        .request_otp(&payload.username, user_repo, request_id)
         .await
     {
         Ok(response) => (StatusCode::OK, Json(response)),
@@ -70,31 +66,33 @@ pub async fn login(
     }
 }
 
-pub async fn protected_route() -> impl IntoResponse {
+pub async fn protected_route(request: Request) -> impl IntoResponse {
+    let request_id = request.extensions().get::<Uuid>().unwrap();
     Json(json!({
         "message": "This is a protected route!",
-        "status": "success"
+        "status": "success",
+        "request_id": request_id
     }))
 }
 
 #[axum::debug_middleware]
 pub async fn auth_middleware(
-    // State(app_state): State<AppState>,
+    State(app_state): State<AppState>,
     headers: HeaderMap,
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
     let token = extract_token_from_headers(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let app_state = request
-        .extensions()
-        .get::<AppState>()
-        .expect("AppState missing from request extensions");
+    // let app_state: &AppState = request
+    //     .extensions()
+    //     .get()
+    //     .expect("AppState missing from request extensions");
 
     match app_state.auth_service.verify_token(&token) {
-        Ok(user_id) => {
-            // You can add the user_id to the request extensions if needed
+        Ok((user_id, user_role)) => {
             request.extensions_mut().insert(user_id);
+            request.extensions_mut().insert(user_role);
             let response = next.run(request).await;
             Ok(response)
         }

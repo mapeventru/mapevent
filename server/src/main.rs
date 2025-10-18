@@ -112,7 +112,7 @@ impl IntoResponse for AppError {
                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
             }
             AppError::UnprocessableContent => {
-                (StatusCode::UNPROCESSABLE_ENTITY, "Internal server error")
+                (StatusCode::UNPROCESSABLE_ENTITY, "Unprocessable entity")
             }
         };
         (status, error_message).into_response()
@@ -157,7 +157,7 @@ async fn main() {
     tokio::spawn(metrics::monitor_load(sampler.clone()));
     let telegram_service = TelegramOTPService::new(tg_bot_token);
     let telegram_service_for_bot = telegram_service.clone();
-    telegram_service_for_bot.start_bot_listener().await;
+    // telegram_service_for_bot.start_bot_listener().await;
     let auth_service: AuthService = AuthService::new(JWTService::new().unwrap(), telegram_service);
     let state = AppState {
         sampler,
@@ -232,62 +232,93 @@ async fn main() {
         .allow_headers(Any);
 
     let app = Router::new()
-        .route("/api/v1/request-otp", post(request_otp))
+        // ###---AUTH---###
+        .route("/api/v1/register", post(request_otp))
         .route("/api/v1/login", post(login))
         .route(
             "/api/v1/protected",
-            get(protected_route).layer(middleware::from_fn(auth_middleware)),
+            get(protected_route).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
-        //
+        // ###---USERS---###
         .route(
             "/api/v1/users/{user_id}",
-            get(find_user).layer(middleware::from_fn(auth_middleware)),
+            get(find_user).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route(
             "/api/v1/users/{user_id}",
-            delete(delete_user).layer(middleware::from_fn(auth_middleware)),
+            delete(delete_user).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route(
             "/api/v1/users/{user_id}",
-            patch(edit_user).layer(middleware::from_fn(auth_middleware)),
+            patch(edit_user).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
-        //
+        // ###---ORGANIZERS---###
         .route(
             "/api/v1/organizers",
-            post(create_organizer).layer(middleware::from_fn(auth_middleware)),
+            post(create_organizer).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route("/api/v1/organizers", get(get_organizers))
         .route(
             "/api/v1/organizers/{organizer_id}",
             get(find_organizer_by_id),
         )
-        //
+        // ###---LOCATIONS---###
         .route(
             "/api/v1/locations",
-            post(create_location).layer(middleware::from_fn(auth_middleware)),
+            post(create_location).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route("/api/v1/locations", get(get_locations))
         .route("/api/v1/locations/{location_id}", get(find_location_by_id))
-        //
+        // ###---EVENTS---###
         .route(
             "/api/v1/events",
-            post(create_event).layer(middleware::from_fn(auth_middleware)),
+            post(create_event).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route(
             "/api/v1/events/{event_id}",
-            patch(edit_event).layer(middleware::from_fn(auth_middleware)),
+            patch(edit_event).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route("/api/v1/events/{event_id}", get(find_event))
         .route(
             "/api/v1/events/{event_id}",
-            delete(delete_event).layer(middleware::from_fn(auth_middleware)),
+            delete(delete_event).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
         )
         .route("/api/v1/events/search", post(search_events))
         .route("/api/v1/events/{event_id}/image", get(serve_event_image))
         .route("/api/v1/events/categories", get(get_categories))
-        //
+        // ###---SYSTEM + INDEX.HTML---###
         .layer(trace_layer)
-        .layer(middleware::from_fn(attach_request_id))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            attach_request_id,
+        ))
         .layer(cors)
         .fallback_service(
             ServeDir::new("/root/dist").not_found_service(ServeDir::new("/root/dist/index.html")),

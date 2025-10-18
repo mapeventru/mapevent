@@ -4,17 +4,19 @@ use crate::entities::email::Email;
 use crate::entities::phone::Phone;
 use crate::entities::tg_account::TgAccount;
 use crate::validators::user_name_validator::is_valid_name;
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use std::fmt::{Debug, Display, Error, Formatter};
 
-#[derive(Clone, Debug, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Copy, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum UserRole {
     Default = 0,
     AdAgent = 1,
     Moderator = 2,
+    System = 3,
 }
 
 impl UserRole {
+    // System role shouldn't be serializable
     #[allow(dead_code)]
     pub fn from_int(role_id: usize) -> Result<Self, UserRoleConversionError> {
         match role_id {
@@ -42,6 +44,15 @@ impl UserRole {
 
     pub fn to_int(&self) -> usize {
         *self as usize
+    }
+
+    pub fn to_str(&self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::AdAgent => "ad_agent",
+            Self::Moderator => "moderator",
+            Self::System => "system",
+        }
     }
 }
 
@@ -167,8 +178,8 @@ pub struct User<ID: Identifier> {
     id: UserID<ID>,
     #[serde(serialize_with = "serialize_role_as_string")]
     role: UserRole,
-    first_name: FirstName,
-    last_name: LastName,
+    first_name: Option<FirstName>,
+    last_name: Option<LastName>,
     email: Option<Email>,
     phone: Option<Phone>,
     tg_account: TgAccount,
@@ -176,7 +187,7 @@ pub struct User<ID: Identifier> {
 }
 
 impl<ID: Identifier> User<ID> {
-    const DEFAULT_RATING: u32 = 100;
+    pub const DEFAULT_RATING: u32 = 100;
 
     // pub fn new(
     //     id: UserID<ID>,
@@ -215,11 +226,11 @@ impl<ID: Identifier> User<ID> {
     pub fn get_role(&self) -> UserRole {
         self.role
     }
-    pub fn get_first_name(&self) -> &FirstName {
-        &self.first_name
+    pub fn get_first_name(&self) -> Option<&FirstName> {
+        self.first_name.as_ref()
     }
-    pub fn get_last_name(&self) -> &LastName {
-        &self.last_name
+    pub fn get_last_name(&self) -> Option<&LastName> {
+        self.last_name.as_ref()
     }
     pub fn get_email(&self) -> Option<&Email> {
         self.email.as_ref()
@@ -236,10 +247,10 @@ impl<ID: Identifier> User<ID> {
     pub fn set_role(&mut self, new_role: UserRole) {
         self.role = new_role
     }
-    pub fn set_first_name(&mut self, new_first_name: FirstName) {
+    pub fn set_first_name(&mut self, new_first_name: Option<FirstName>) {
         self.first_name = new_first_name
     }
-    pub fn set_last_name(&mut self, new_last_name: LastName) {
+    pub fn set_last_name(&mut self, new_last_name: Option<LastName>) {
         self.last_name = new_last_name
     }
     pub fn set_email(&mut self, new_email: Option<Email>) {
@@ -260,8 +271,8 @@ impl<ID: Identifier> Display for User<ID> {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         write!(
             f,
-            "user [{:?}] [{:?}] {} {} has tg_account {}",
-            self.id, self.role, self.first_name.0, self.last_name.0, self.tg_account.0
+            "user [{:?}] [{:?}] has tg_account {}",
+            self.id, self.role, self.tg_account.0
         )
     }
 }

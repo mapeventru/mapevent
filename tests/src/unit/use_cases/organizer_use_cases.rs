@@ -1,11 +1,13 @@
 #[cfg(test)]
 mod unit_tests {
     use crate::utils::object_mothers::organizer_mother::OrganizerMother;
+    use crate::utils::object_mothers::user_mother::UserMother;
     use crate::utils::use_case_mock_setup;
     use application::use_cases::interfaces::AbstractUseCase;
     use application::use_cases::organizer::create_organizer_use_case::CreateOrganizerUseCase;
     use application::use_cases::organizer::find_organizer_use_case::FindOrganizerUseCase;
     use domain::entities::identifiers::{Identifier, OrganizerID};
+    use domain::entities::user::{User, UserRole};
     use domain::repositories::organizer_repository::MockOrganizerRepository;
     use infrastructure::logging::mock_logger::MockLogger;
 
@@ -25,14 +27,22 @@ mod unit_tests {
             let id = OrganizerID::new(1);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let organizer_id = OrganizerID::new(1);
         let organizer_creation_request =
             OrganizerMother::<i32>::creation_request(*organizer_id.inner());
         let create_organizer_use_case = CreateOrganizerUseCase::new(&repo, &logger);
 
-        let new_organizer_id =
-            block_on(create_organizer_use_case.execute(request_id, organizer_creation_request))
-                .expect("Should succeed");
+        let new_organizer_id = block_on(create_organizer_use_case.execute(
+            request_id,
+            (
+                organizer_creation_request.clone(),
+                user,
+                User::<i32>::DEFAULT_RATING,
+            ),
+        ))
+        .expect("Should succeed");
 
         assert_eq!(new_organizer_id, organizer_id);
     }
@@ -44,14 +54,22 @@ mod unit_tests {
             let id = OrganizerID::new(1);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let organizer_id = OrganizerID::new(1);
         let mut organizer_creation_request =
             OrganizerMother::<i32>::creation_request(*organizer_id.inner());
         organizer_creation_request.name = "".to_owned();
         let create_organizer_use_case = CreateOrganizerUseCase::new(&repo, &logger);
 
-        let result =
-            block_on(create_organizer_use_case.execute(request_id, organizer_creation_request));
+        let result = block_on(create_organizer_use_case.execute(
+            request_id,
+            (
+                organizer_creation_request.clone(),
+                user,
+                User::<i32>::DEFAULT_RATING,
+            ),
+        ));
 
         assert!(result.is_err());
     }
@@ -63,14 +81,22 @@ mod unit_tests {
             let id = OrganizerID::new(1);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let organizer_id = OrganizerID::new(1);
         let mut organizer_creation_request =
             OrganizerMother::<i32>::creation_request(*organizer_id.inner());
         organizer_creation_request.name = "Bo".to_owned();
         let create_organizer_use_case = CreateOrganizerUseCase::new(&repo, &logger);
 
-        let result =
-            block_on(create_organizer_use_case.execute(request_id, organizer_creation_request));
+        let result = block_on(create_organizer_use_case.execute(
+            request_id,
+            (
+                organizer_creation_request.clone(),
+                user,
+                User::<i32>::DEFAULT_RATING,
+            ),
+        ));
 
         assert!(result.is_err());
     }
@@ -82,14 +108,22 @@ mod unit_tests {
             let id = OrganizerID::new(1);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let organizer_id = OrganizerID::new(1);
         let mut organizer_creation_request =
             OrganizerMother::<i32>::creation_request(*organizer_id.inner());
         organizer_creation_request.name = "thischaractersusernamethatpassnot".to_owned();
         let create_organizer_use_case = CreateOrganizerUseCase::new(&repo, &logger);
 
-        let result =
-            block_on(create_organizer_use_case.execute(request_id, organizer_creation_request));
+        let result = block_on(create_organizer_use_case.execute(
+            request_id,
+            (
+                organizer_creation_request.clone(),
+                user,
+                User::<i32>::DEFAULT_RATING,
+            ),
+        ));
 
         assert!(result.is_err());
     }
@@ -101,14 +135,22 @@ mod unit_tests {
             let id = OrganizerID::new(1);
             Ok(id)
         });
+        let mut user = UserMother::entity(1);
+        user.set_role(UserRole::Moderator);
         let organizer_id = OrganizerID::new(1);
         let mut organizer_creation_request =
             OrganizerMother::<i32>::creation_request(*organizer_id.inner());
         organizer_creation_request.name = "Abc123#!?".to_owned();
         let create_organizer_use_case = CreateOrganizerUseCase::new(&repo, &logger);
 
-        let result =
-            block_on(create_organizer_use_case.execute(request_id, organizer_creation_request));
+        let result = block_on(create_organizer_use_case.execute(
+            request_id,
+            (
+                organizer_creation_request.clone(),
+                user,
+                User::<i32>::DEFAULT_RATING,
+            ),
+        ));
 
         assert!(result.is_err());
     }

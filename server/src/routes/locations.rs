@@ -3,11 +3,13 @@ use application::use_cases::interfaces::AbstractUseCase;
 use application::use_cases::location::create_location_use_case::CreateLocationUseCase;
 use application::use_cases::location::find_location_use_case::FindLocationUseCase;
 use application::use_cases::location::search_locations_use_case::SearchLocationsUseCase;
+use application::use_cases::user::find_user_use_case::FindUserUseCase;
 use axum::extract::{Json, Path, State};
 use axum::{extract::Query, Extension};
 use domain::dto::requests::location::LocationCreationRequest;
-use domain::entities::identifiers::LocationID;
+use domain::entities::identifiers::{LocationID, UserID};
 use domain::entities::location::Location;
+use domain::entities::user::UserRole;
 use infrastructure::logging::logger::LogLogger;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
@@ -27,6 +29,7 @@ pub struct LocationsResponse {
 
 pub async fn create_location(
     Extension(request_id): Extension<Uuid>,
+    Extension(user_id): Extension<UserID<i32>>,
     State(state): State<AppState>,
     Json(request): Json<LocationCreationRequest>,
 ) -> Result<Json<Location<i32>>, AppError> {
@@ -34,10 +37,26 @@ pub async fn create_location(
     let logger = LogLogger::new(rate).unwrap();
     let location_repository = &*state.location_repository.read().await;
     let create_use_case = CreateLocationUseCase::new(location_repository, &logger);
-    let location_id = create_use_case
-        .execute(request_id, request)
-        .await
-        .map_err(|_e| AppError::InternalServerError)?;
+    let user_repository = &*state.user_repository.read().await;
+    let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
+    let search_result = find_user_by_id_use_case
+        .execute(request_id, (UserRole::System, user_id))
+        .await;
+    let location_id = match search_result {
+        Ok(Some(user)) => {
+            let min_user_post_score = state.config.load().min_user_post_score;
+            create_use_case
+                .execute(request_id, (request, user, min_user_post_score))
+                .await
+                .map_err(|_e| AppError::InternalServerError)?
+        }
+        Err(_e) => {
+            return Err(AppError::InternalServerError);
+        }
+        _ => {
+            return Err(AppError::NotFound);
+        }
+    };
 
     let find_use_case = FindLocationUseCase::new(location_repository, &logger);
     let location_option = find_use_case

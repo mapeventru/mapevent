@@ -44,27 +44,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
         let find_result: Option<organizers::Model> =
             Organizers::find_by_id(*id.inner()).one(&self.db).await?;
         if let Some(db_organizer) = find_result {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
@@ -83,27 +96,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
         let db_organizers: Vec<organizers::Model> = Organizers::find().all(&self.db).await?;
         let mut organizers = Vec::<Organizer>::new();
         for db_organizer in db_organizers {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
@@ -167,27 +193,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             .one(&self.db)
             .await?;
         if let Some(db_organizer) = find_result {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
@@ -211,27 +250,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             .one(&self.db)
             .await?;
         if let Some(db_organizer) = find_result {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
@@ -255,27 +307,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             .one(&self.db)
             .await?;
         if let Some(db_organizer) = find_result {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
@@ -299,27 +364,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             .one(&self.db)
             .await?;
         if let Some(db_organizer) = find_result {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
@@ -350,27 +428,40 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             .await?;
         let mut result: Vec<domain::entities::organizer::Organizer<i32>> = vec![];
         for db_organizer in search_result {
-            let name = OrganizerName::new(&db_organizer.name)
-                .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+            let name = OrganizerName::new(&db_organizer.name).map_err(|e| {
+                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+            })?;
             let email = db_organizer
                 .email
                 .map(|e| {
-                    Email::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Email::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let phone = db_organizer
                 .phone
                 .map(|e| {
-                    Phone::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    Phone::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let tg_account = db_organizer
                 .tg_account
                 .map(|e| {
-                    TgAccount::new(&e)
-                        .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                    TgAccount::new(&e).map_err(|e| {
+                        ErrorHandlingUtils::invalid_request_data_format(
+                            &e.to_string(),
+                            Some(Box::new(e)),
+                        )
+                    })
                 })
                 .transpose()?;
             let organizer = Organizer::new(
