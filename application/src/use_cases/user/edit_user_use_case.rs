@@ -63,13 +63,18 @@ impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger> EditUserUseCase<'
 
 #[async_trait]
 impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger>
-    AbstractUseCase<(UserRole, UserID<ID>, UserEditRequest), UserID<ID>>
+    AbstractUseCase<(UserID<ID>, UserRole, UserID<ID>, UserEditRequest), UserID<ID>>
     for EditUserUseCase<'a, 'b, ID, R, L>
 {
     async fn execute(
         &self,
         request_id: Uuid,
-        (operator_role, user_id, edit_request): (UserRole, UserID<ID>, UserEditRequest),
+        (operator_id, operator_role, user_id, edit_request): (
+            UserID<ID>,
+            UserRole,
+            UserID<ID>,
+            UserEditRequest,
+        ),
     ) -> Result<UserID<ID>, ApiError> {
         let edit_data: OptionalUserCreationData<ID> =
             match OptionalUserCreationData::from_request(edit_request) {
@@ -87,6 +92,11 @@ impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger>
             request_id,
             &format!("User[{:?}] edit request", user_id.inner()),
         );
+        if operator_role < UserRole::Moderator && operator_id != user_id {
+            let err_msg = "Failed to edit user: not a moderator";
+            self.logger.warn(request_id, err_msg);
+            return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+        }
         let search_result = self.repository.find_by_id(user_id.clone()).await;
         let mut user = match search_result {
             Ok(Some(user)) => user,

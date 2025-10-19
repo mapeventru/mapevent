@@ -10,6 +10,7 @@ use domain::dto::requests::organizer::OrganizerCreationRequest;
 use domain::entities::identifiers::{OrganizerID, UserID};
 use domain::entities::organizer::Organizer;
 use domain::entities::user::UserRole;
+use domain::errors::ErrorHandlingUtils;
 use infrastructure::logging::logger::LogLogger;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
@@ -40,7 +41,7 @@ pub async fn create_organizer(
     let user_repository = &*state.user_repository.read().await;
     let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
     let search_result = find_user_by_id_use_case
-        .execute(request_id, (UserRole::System, user_id))
+        .execute(request_id, (user_id.clone(), UserRole::System, user_id))
         .await;
     let organizer_id = match search_result {
         Ok(Some(user)) => {
@@ -48,13 +49,14 @@ pub async fn create_organizer(
             create_use_case
                 .execute(request_id, (request, user, min_user_post_score))
                 .await
-                .map_err(|_e| AppError::InternalServerError)?
+                .map_err(|e| AppError(e))?
         }
-        Err(_e) => {
-            return Err(AppError::InternalServerError);
+        Ok(_) => {
+            let err = ErrorHandlingUtils::not_found_error("user-creator not found", None);
+            return Err(AppError(err));
         }
-        _ => {
-            return Err(AppError::NotFound);
+        Err(e) => {
+            return Err(AppError(e));
         }
     };
 
@@ -62,11 +64,14 @@ pub async fn create_organizer(
     let organizer_option = find_use_case
         .execute(request_id, organizer_id)
         .await
-        .map_err(|_e| AppError::InternalServerError)?;
+        .map_err(|e| AppError(e))?;
 
     match organizer_option {
         Some(organizer) => Ok(Json(organizer)),
-        None => Err(AppError::InternalServerError),
+        None => {
+            let err = ErrorHandlingUtils::not_found_error("organizer not found", None);
+            Err(AppError(err))
+        }
     }
 }
 
@@ -83,11 +88,14 @@ pub async fn find_organizer_by_id(
     let organizer_option = find_use_case
         .execute(request_id, organizer_id)
         .await
-        .map_err(|_e| AppError::InternalServerError)?;
+        .map_err(|e| AppError(e))?;
 
     match organizer_option {
         Some(organizer) => Ok(Json(organizer)),
-        None => Err(AppError::NotFound),
+        None => {
+            let err = ErrorHandlingUtils::not_found_error("organizer not found", None);
+            Err(AppError(err))
+        }
     }
 }
 
@@ -112,7 +120,7 @@ pub async fn get_organizers(
             ),
         )
         .await
-        .map_err(|_e| AppError::InternalServerError)?;
+        .map_err(|e| AppError(e))?;
     let response = OrganizersResponse { organizers };
     Ok(Json(response))
 }

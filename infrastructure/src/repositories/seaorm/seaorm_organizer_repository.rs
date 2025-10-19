@@ -11,6 +11,7 @@ use domain::entities::tg_account::TgAccount;
 use domain::errors::ErrorHandlingUtils;
 use domain::repositories::organizer_repository::OrganizerRepository;
 use sea_orm::prelude::*;
+use sea_orm::sea_query::Func;
 use sea_orm::ActiveValue::Set;
 use sea_orm::QueryFilter;
 use sea_orm::QuerySelect;
@@ -423,7 +424,10 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
         let search_result = Organizers::find()
             .offset(offset)
             .limit(limit)
-            .filter(organizers::Column::Name.like(name))
+            .filter(
+                Expr::expr(Func::lower(Expr::col(organizers::Column::Name)))
+                    .like(format!("%{}%", name)),
+            )
             .all(&self.db)
             .await?;
         let mut result: Vec<domain::entities::organizer::Organizer<i32>> = vec![];

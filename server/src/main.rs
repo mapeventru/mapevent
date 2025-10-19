@@ -7,6 +7,9 @@ mod routes;
 mod tg_bot;
 
 use axum::routing::delete;
+use domain::errors::ApiError;
+use domain::errors::StatusCode as DomainStatusCode;
+use hyper::StatusCode;
 use routes::auth::*;
 use routes::events::*;
 use routes::locations::*;
@@ -31,7 +34,6 @@ use tg_bot::TelegramOTPService;
 use arc_swap::ArcSwap;
 use axum::{
     extract::Request,
-    http::StatusCode,
     middleware::{self},
     response::IntoResponse,
     routing::patch,
@@ -97,23 +99,36 @@ pub struct CategoriesResponse {
     pub categories: Vec<CategoryItem>,
 }
 
-#[derive(Debug)]
-pub enum AppError {
-    NotFound,
-    InternalServerError,
-    UnprocessableContent,
-}
+pub struct AppError(ApiError);
+
+// impl IntoResponse for AppError {
+//     fn into_response(self) -> axum::response::Response {
+//         let (status, error_message) = match self {
+//             AppError::NotFound => (StatusCode::NOT_FOUND, "Resource not found"),
+//             AppError::InternalServerError => {
+//                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+//             }
+//             AppError::UnprocessableContent => {
+//                 (StatusCode::UNPROCESSABLE_ENTITY, "Unprocessable entity")
+//             }
+//         };
+//         (status, error_message).into_response()
+//     }
+// }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> axum::response::Response {
-        let (status, error_message) = match self {
-            AppError::NotFound => (StatusCode::NOT_FOUND, "Resource not found"),
-            AppError::InternalServerError => {
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+        let api_error_code = self.0.get_error_code();
+        let error_message = self.0.get_error_message();
+        let (status, error_message) = match api_error_code {
+            DomainStatusCode::ClientError => (StatusCode::BAD_REQUEST, error_message),
+            DomainStatusCode::Unauthorized => (StatusCode::UNAUTHORIZED, error_message),
+            DomainStatusCode::Forbidden => (StatusCode::FORBIDDEN, error_message),
+            DomainStatusCode::NotFound => (StatusCode::NOT_FOUND, error_message),
+            DomainStatusCode::InvalidRequestData => {
+                (StatusCode::UNPROCESSABLE_ENTITY, error_message)
             }
-            AppError::UnprocessableContent => {
-                (StatusCode::UNPROCESSABLE_ENTITY, "Unprocessable entity")
-            }
+            DomainStatusCode::ServerError => (StatusCode::INTERNAL_SERVER_ERROR, error_message),
         };
         (status, error_message).into_response()
     }

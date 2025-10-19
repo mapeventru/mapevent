@@ -18,6 +18,7 @@ use domain::dto::requests::event::{EventCreationRequest, EventEditRequest};
 use domain::entities::event::{Event, EventFilter};
 use domain::entities::identifiers::{EventID, UserID};
 use domain::entities::user::UserRole;
+use domain::errors::ErrorHandlingUtils;
 use infrastructure::logging::logger::LogLogger;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -42,7 +43,7 @@ pub async fn search_events(
     let events: Vec<Event<i32>> = search_use_case
         .execute(request_id, (max_radius, max_page_size, filter))
         .await
-        .map_err(|_e| AppError::InternalServerError)?;
+        .map_err(|e| AppError(e))?;
     let response = EventsResponse { events };
     Ok(Json(response))
 }
@@ -62,7 +63,7 @@ pub async fn create_event(
     let create_use_case = CreateEventUseCase::new(event_repository, &logger);
 
     let search_result = find_user_by_id_use_case
-        .execute(request_id, (UserRole::System, user_id))
+        .execute(request_id, (user_id.clone(), UserRole::System, user_id))
         .await;
     let event_id = match search_result {
         Ok(Some(user)) => {
@@ -70,13 +71,14 @@ pub async fn create_event(
             create_use_case
                 .execute(request_id, (creation_request, user, min_user_post_score))
                 .await
-                .map_err(|_e| AppError::InternalServerError)?
+                .map_err(|e| AppError(e))?
         }
-        Err(_e) => {
-            return Err(AppError::InternalServerError);
+        Ok(_) => {
+            let err = ErrorHandlingUtils::not_found_error("user-creator not found", None);
+            return Err(AppError(err));
         }
-        _ => {
-            return Err(AppError::NotFound);
+        Err(e) => {
+            return Err(AppError(e));
         }
     };
     let response = event_id;
@@ -92,11 +94,7 @@ pub async fn edit_event(
     Path(event_id): Path<String>,
     Json(edit_request): Json<EventEditRequest>,
 ) -> Result<Json<EventID<i32>>, AppError> {
-    let event_id = EventID::from_str(&event_id).map_err(|_e| {
-        // let err_msg = format!("'{}'", e.message);
-        // ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        AppError::UnprocessableContent
-    })?;
+    let event_id = EventID::from_str(&event_id).map_err(|e| AppError(e))?;
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
     let logger = LogLogger::new(rate).unwrap();
     let event_repository = &*state.event_repository.read().await;
@@ -106,8 +104,8 @@ pub async fn edit_event(
         .await;
     let event_id = match edit_result {
         Ok(event_id) => event_id,
-        Err(_e) => {
-            return Err(AppError::InternalServerError);
+        Err(e) => {
+            return Err(AppError(e));
         }
     };
     let response = event_id;
@@ -116,11 +114,15 @@ pub async fn edit_event(
 
 pub async fn serve_event_image(Path(image_name): Path<String>) -> Result<Response, AppError> {
     if image_name.contains("..") || image_name.contains('/') {
-        return Err(AppError::NotFound);
+        let err = ErrorHandlingUtils::not_found_error("image not found", None);
+        return Err(AppError(err));
     }
 
     let path = PathBuf::from("./event_images").join(image_name);
-    let file = File::open(&path).await.map_err(|_| AppError::NotFound)?;
+    let file = File::open(&path).await.map_err(|_| {
+        let err = ErrorHandlingUtils::not_found_error("images folder not found", None);
+        AppError(err)
+    })?;
 
     let stream = ReaderStream::new(file);
     let response = Response::builder()
@@ -144,7 +146,7 @@ pub async fn get_categories(
     let categories = use_case
         .execute(request_id, ())
         .await
-        .map_err(|_e| AppError::InternalServerError)?
+        .map_err(|e| AppError(e))?
         .inner
         .into_iter()
         .map(|i| CategoryItem { id: i.0, name: i.1 })
@@ -163,16 +165,19 @@ pub async fn find_event(
     let event_repository = &*state.event_repository.read().await;
     let find_use_case = FindEventUseCase::new(event_repository, &logger);
 
-    let event_id = EventID::from_str(&event_id).map_err(|_e| AppError::UnprocessableContent)?;
+    let event_id = EventID::from_str(&event_id).map_err(|e| AppError(e))?;
 
     let event_option = find_use_case
         .execute(request_id, event_id)
         .await
-        .map_err(|_e| AppError::InternalServerError)?;
+        .map_err(|e| AppError(e))?;
 
     match event_option {
         Some(event) => Ok(Json(event)),
-        None => Err(AppError::NotFound),
+        None => {
+            let err = ErrorHandlingUtils::not_found_error("event not found", None);
+            Err(AppError(err))
+        }
     }
 }
 pub async fn delete_event(
@@ -186,16 +191,12 @@ pub async fn delete_event(
     let event_repository = &*state.event_repository.read().await;
     let remove_use_case = RemoveEventUseCase::new(event_repository, &logger);
 
-    let event_id = EventID::from_str(&event_id).map_err(|_e| {
-        // let err_msg = format!("'{}'", e.message);
-        // ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        AppError::UnprocessableContent
-    })?;
+    let event_id = EventID::from_str(&event_id).map_err(|e| AppError(e))?;
 
     let event_id = remove_use_case
         .execute(request_id, (user_role, event_id))
         .await
-        .map_err(|_e| AppError::InternalServerError)?;
+        .map_err(|e| AppError(e))?;
 
     let response = event_id;
     Ok(Json(response))

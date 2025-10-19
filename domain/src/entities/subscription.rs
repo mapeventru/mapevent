@@ -1,4 +1,4 @@
-use crate::errors::ApiError;
+use crate::errors::{ApiError, StatusCode};
 
 use super::identifiers::{CategoryID, Identifier, LocationID, OrganizerID, SubscriptionID, UserID};
 use std::{
@@ -48,7 +48,7 @@ impl<ID: Identifier> TargetID<ID> {
                     category
                 );
                 Err(ApiError {
-                    code: 400,
+                    code: StatusCode::InvalidRequestData,
                     message: err_msg,
                     error: None,
                 })

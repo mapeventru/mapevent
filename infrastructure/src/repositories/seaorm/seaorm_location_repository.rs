@@ -9,6 +9,7 @@ use domain::entities::coordinates::Longitude;
 use domain::entities::identifiers::LocationID;
 use domain::repositories::location_repository::LocationRepository;
 use sea_orm::prelude::*;
+use sea_orm::sea_query::Func;
 use sea_orm::ActiveValue::Set;
 use sea_orm::QueryFilter;
 use sea_orm::QuerySelect;
@@ -167,7 +168,10 @@ impl LocationRepository<i32> for SeaormLocationRepository {
         let search_result = Locations::find()
             .offset(offset)
             .limit(limit)
-            .filter(locations::Column::Address.like(address))
+            .filter(
+                Expr::expr(Func::lower(Expr::col(locations::Column::Address)))
+                    .like(format!("%{}%", address)),
+            )
             .all(&self.db)
             .await?;
         let mut result: Vec<domain::entities::location::Location<i32>> = vec![];

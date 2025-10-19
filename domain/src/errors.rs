@@ -1,8 +1,18 @@
 use std::{error::Error, fmt};
 
+#[derive(Debug, Clone, Copy)]
+pub enum StatusCode {
+    ClientError = 400,
+    Unauthorized = 401,
+    Forbidden = 403,
+    NotFound = 404,
+    InvalidRequestData = 422,
+    ServerError = 500,
+}
+
 #[derive(Debug)]
 pub struct ApiError {
-    pub code: u16,
+    pub code: StatusCode,
     pub message: String,
     pub error: Option<Box<dyn Error + Send + Sync>>,
 }
@@ -25,7 +35,7 @@ impl ApiError {
         String::from(&self.message)
     }
 
-    pub fn get_error_code(&self) -> u16 {
+    pub fn get_error_code(&self) -> StatusCode {
         self.code
     }
     pub fn add_message_prefix(&mut self, prefix: &str) {
@@ -43,7 +53,17 @@ impl ErrorHandlingUtils {
         error: Option<Box<dyn Error + Send + Sync>>,
     ) -> ApiError {
         ApiError {
-            code: 400,
+            code: StatusCode::ClientError,
+            message: String::from(error_message),
+            error,
+        }
+    }
+    pub fn not_found_error(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
+        ApiError {
+            code: StatusCode::NotFound,
             message: String::from(error_message),
             error,
         }
@@ -55,7 +75,7 @@ impl ErrorHandlingUtils {
         let invalid_request_data_message =
             format!("Error: invalid request data: ({})", error_message);
         ApiError {
-            code: 422,
+            code: StatusCode::InvalidRequestData,
             message: invalid_request_data_message,
             error: error,
         }
@@ -63,7 +83,7 @@ impl ErrorHandlingUtils {
     pub fn unauthorized_error(error_message: &str) -> ApiError {
         let unauthorized_message = format!("Error: not authenticated: ({})", error_message);
         ApiError {
-            code: 401,
+            code: StatusCode::Unauthorized,
             message: String::from(unauthorized_message),
             error: None,
         }
@@ -71,7 +91,7 @@ impl ErrorHandlingUtils {
     pub fn forbidden_error(error_message: &str) -> ApiError {
         let forbidden_message = format!("Error: resource not allowed ({})", error_message);
         ApiError {
-            code: 403,
+            code: StatusCode::Forbidden,
             message: String::from(forbidden_message),
             error: None,
         }
@@ -81,7 +101,7 @@ impl ErrorHandlingUtils {
         error: Option<Box<dyn Error + Send + Sync>>,
     ) -> ApiError {
         ApiError {
-            code: 500,
+            code: StatusCode::ServerError,
             message: String::from(error_message),
             error,
         }
