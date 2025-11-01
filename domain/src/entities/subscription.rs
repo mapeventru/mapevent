@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 use crate::errors::{ApiError, StatusCode};
 
 use super::identifiers::{CategoryID, Identifier, LocationID, OrganizerID, SubscriptionID, UserID};
@@ -6,7 +8,7 @@ use std::{
     str::FromStr,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum TargetID<ID: Identifier> {
     EventCategory(CategoryID<ID>),
     EventLocation(LocationID<ID>),
@@ -57,7 +59,7 @@ impl<ID: Identifier> TargetID<ID> {
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize)]
 pub struct Subscription<ID: Identifier> {
     id: SubscriptionID<ID>,
     user_id: UserID<ID>,

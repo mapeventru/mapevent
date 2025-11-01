@@ -3,3 +3,12 @@ dist/
 load_testing/
 nohup.out
 migration
+target
+tech_ui
+tests
+docs
+diagrams
+allure
+frontend
+old
+tg_bot

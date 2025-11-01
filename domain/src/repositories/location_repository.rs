@@ -2,6 +2,7 @@ use crate::dto::commands::location::LocationCreationData;
 use crate::entities::coordinates::Coordinates;
 use crate::entities::identifiers::{Identifier, LocationID};
 use crate::entities::location::Location;
+use crate::entities::pagination::PaginationRequestSanitized;
 
 use async_trait::async_trait;
 use mockall::automock;
@@ -43,7 +44,10 @@ where
     async fn search(
         &self,
         address: &str,
-        page_number: usize,
-        page_size: usize,
+        pagination: PaginationRequestSanitized,
     ) -> Result<Vec<Location<ID>>, Box<dyn Error + Send + Sync>>;
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>>;
 }

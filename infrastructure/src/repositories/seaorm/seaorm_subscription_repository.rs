@@ -5,11 +5,13 @@ use crate::repositories::seaorm::entity::category_subscriptions::Entity as Subsc
 use async_trait::async_trait;
 use domain::entities::identifiers::SubscriptionID;
 use domain::entities::identifiers::UserID;
+use domain::entities::pagination::PaginationRequestSanitized;
 use domain::entities::subscription::TargetID;
 use domain::repositories::subscription_repository::SubscriptionRepository;
 use sea_orm::prelude::*;
 use sea_orm::ActiveValue::Set;
 use sea_orm::QueryFilter;
+use sea_orm::QuerySelect;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use std::error::Error;
 
@@ -111,8 +113,13 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
     async fn find_by_user_id(
         &self,
         user_id: UserID<i32>,
+        pagination: PaginationRequestSanitized,
     ) -> Result<Vec<Subscription>, Box<dyn Error + Send + Sync>> {
+        let offset = pagination.get_offset();
+        let limit = pagination.get_page_size();
         let db_subscriptions = Subscriptions::find()
+            .offset(offset)
+            .limit(limit)
             .filter(category_subscriptions::Column::UserId.eq(*user_id.inner()))
             .all(&self.db)
             .await?;
@@ -150,5 +157,14 @@ impl SubscriptionRepository<i32> for SeaormSubscriptionRepository {
             subscriptions.push(subscription);
         }
         Ok(subscriptions)
+    }
+
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        let count = Subscriptions::find().count(&self.db).await?;
+        let max_page = count / page_size;
+        Ok(max_page)
     }
 }

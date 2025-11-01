@@ -231,11 +231,18 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db_with_user(&ctx.conn).await;
         let find_user_use_case = FindUserUseCase::new(&repo, &logger);
-        let user_id = UserID::new(1);
-        let expected_user = UserMother::<i32>::entity(*user_id.inner());
+        let user = UserMother::entity(1);
+        let expected_user = user.clone();
 
         let new_user = find_user_use_case
-            .execute(request_id, (UserRole::Moderator, user_id))
+            .execute(
+                request_id,
+                (
+                    user.get_id().to_owned(),
+                    user.get_role(),
+                    user.get_id().to_owned(),
+                ),
+            )
             .await
             .expect("Should succeed")
             .expect("Should succeed");
@@ -247,10 +254,17 @@ mod integration_tests {
     async fn test_user_not_found() {
         let (request_id, logger, repo, _ctx) = common_params().await;
         let find_user_use_case = FindUserUseCase::new(&repo, &logger);
-        let user_id = UserID::new(1);
+        let user = UserMother::entity(1);
 
         let found = find_user_use_case
-            .execute(request_id, (UserRole::Moderator, user_id))
+            .execute(
+                request_id,
+                (
+                    user.get_id().to_owned(),
+                    user.get_role(),
+                    user.get_id().to_owned(),
+                ),
+            )
             .await
             .expect("Should succeed");
 

@@ -1,12 +1,13 @@
 #[cfg(test)]
 mod unit_tests {
     use crate::utils::object_mothers::subscription_mother::SubscriptionMother;
+    use crate::utils::object_mothers::user_mother::UserMother;
     use crate::utils::use_case_mock_setup;
     use application::use_cases::interfaces::AbstractUseCase;
     use application::use_cases::subscription::create_subscription_use_case::CreateSubscriptionUseCase;
     use application::use_cases::subscription::find_subscriptions_use_case::FindSubscriptionUseCase;
     use application::use_cases::subscription::remove_subscription_use_case::RemoveSubscriptionUseCase;
-    use domain::entities::identifiers::{Identifier, SubscriptionID};
+    use domain::entities::identifiers::{Identifier, SubscriptionID, UserID};
     use domain::repositories::subscription_repository::MockSubscriptionRepository;
     use infrastructure::logging::mock_logger::MockLogger;
 
@@ -27,15 +28,17 @@ mod unit_tests {
             Ok(id)
         });
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
             );
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
-        let new_subscription_id = block_on(
-            create_subscription_use_case.execute(request_id, subscription_creation_request),
-        )
+        let new_subscription_id = block_on(create_subscription_use_case.execute(
+            request_id,
+            (subscription_creation_request, user_id.clone(), user_id),
+        ))
         .expect("Should succeed");
 
         assert_eq!(new_subscription_id, subscription_id);
@@ -49,6 +52,7 @@ mod unit_tests {
             Ok(id)
         });
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -56,9 +60,10 @@ mod unit_tests {
         subscription_creation_request.category = "".to_owned();
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
-        let result = block_on(
-            create_subscription_use_case.execute(request_id, subscription_creation_request),
-        );
+        let result = block_on(create_subscription_use_case.execute(
+            request_id,
+            (subscription_creation_request, user_id.clone(), user_id),
+        ));
 
         assert!(result.is_err());
     }
@@ -71,6 +76,7 @@ mod unit_tests {
             Ok(id)
         });
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -78,9 +84,10 @@ mod unit_tests {
         subscription_creation_request.category = "incorrect_category".to_owned();
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
-        let result = block_on(
-            create_subscription_use_case.execute(request_id, subscription_creation_request),
-        );
+        let result = block_on(create_subscription_use_case.execute(
+            request_id,
+            (subscription_creation_request, user_id.clone(), user_id),
+        ));
 
         assert!(result.is_err());
     }
@@ -93,6 +100,7 @@ mod unit_tests {
             Ok(id)
         });
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -100,9 +108,10 @@ mod unit_tests {
         subscription_creation_request.user_id = "incorrect_user_id".to_owned();
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
-        let result = block_on(
-            create_subscription_use_case.execute(request_id, subscription_creation_request),
-        );
+        let result = block_on(create_subscription_use_case.execute(
+            request_id,
+            (subscription_creation_request, user_id.clone(), user_id),
+        ));
 
         assert!(result.is_err());
     }
@@ -115,6 +124,7 @@ mod unit_tests {
             Ok(id)
         });
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -122,9 +132,10 @@ mod unit_tests {
         subscription_creation_request.target_id = "incorrect_target_id".to_owned();
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
-        let result = block_on(
-            create_subscription_use_case.execute(request_id, subscription_creation_request),
-        );
+        let result = block_on(create_subscription_use_case.execute(
+            request_id,
+            (subscription_creation_request, user_id.clone(), user_id),
+        ));
 
         assert!(result.is_err());
     }
@@ -138,13 +149,21 @@ mod unit_tests {
             )))
         });
         let subscription_id = SubscriptionID::new(1);
+        let user = UserMother::entity(1);
         let expected_subscription = SubscriptionMother::event_category_subscription(1);
         let find_subscription_use_case = FindSubscriptionUseCase::new(&repo, &logger);
 
-        let new_subscription =
-            block_on(find_subscription_use_case.execute(request_id, subscription_id))
-                .expect("Should succeed")
-                .expect("Should succeed");
+        let new_subscription = block_on(find_subscription_use_case.execute(
+            request_id,
+            (
+                subscription_id,
+                user.get_role(),
+                user.get_id().to_owned(),
+                user.get_id().to_owned(),
+            ),
+        ))
+        .expect("Should succeed")
+        .expect("Should succeed");
 
         assert!(new_subscription.eq(&expected_subscription));
     }
@@ -154,11 +173,19 @@ mod unit_tests {
         let (request_id, logger, mut repo) = common_params();
         repo.expect_find_by_id().once().return_once(|_id| Ok(None));
         let subscription_id = SubscriptionID::new(1);
+        let user = UserMother::entity(1);
         let find_subscription_use_case = FindSubscriptionUseCase::new(&repo, &logger);
 
-        let new_subscription =
-            block_on(find_subscription_use_case.execute(request_id, subscription_id))
-                .expect("Should succeed");
+        let new_subscription = block_on(find_subscription_use_case.execute(
+            request_id,
+            (
+                subscription_id,
+                user.get_role(),
+                user.get_id().to_owned(),
+                user.get_id().to_owned(),
+            ),
+        ))
+        .expect("Should succeed");
 
         assert!(new_subscription.is_none());
     }
@@ -168,10 +195,19 @@ mod unit_tests {
         let (request_id, logger, mut repo) = common_params();
         repo.expect_delete().once().return_once(|id| Ok(id));
         let subscription_id = SubscriptionID::new(1);
+        let user = UserMother::entity(1);
         let remove_use_case = RemoveSubscriptionUseCase::new(&repo, &logger);
 
-        let removed_id = block_on(remove_use_case.execute(request_id, subscription_id.clone()))
-            .expect("Should succeed");
+        let removed_id = block_on(remove_use_case.execute(
+            request_id,
+            (
+                subscription_id.clone(),
+                user.get_role(),
+                user.get_id().to_owned(),
+                user.get_id().to_owned(),
+            ),
+        ))
+        .expect("Should succeed");
 
         assert_eq!(removed_id, subscription_id);
     }

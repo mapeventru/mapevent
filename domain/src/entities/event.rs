@@ -1,7 +1,7 @@
-use crate::dto::commands::event::EventCreationData;
-
 use super::coordinates::Coordinates;
 use super::identifiers::{CategoryID, EventID, Identifier, LocationID, OrganizerID, UserID};
+use crate::dto::commands::event::EventCreationData;
+use crate::entities::pagination::{PaginationRequest, PaginationRequestSanitized};
 use chrono::{DateTime, Utc};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,38 @@ pub struct CoordinateFilter {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct CoordinateFilterSanitized {
+    pub target_coordinates: Coordinates,
+    pub distance_km: f64,
+}
+
+impl CoordinateFilterSanitized {
+    pub fn new(filter: CoordinateFilter, max_distance_km: f64) -> Self {
+        let CoordinateFilter {
+            target_coordinates,
+            distance_km,
+        } = filter;
+        let distance_km = if let Some(distance_km) = distance_km {
+            f64::min(distance_km, max_distance_km)
+        } else {
+            max_distance_km
+        };
+        Self {
+            target_coordinates,
+            distance_km,
+        }
+    }
+
+    pub fn get_target_coordinates(&self) -> &Coordinates {
+        &self.target_coordinates
+    }
+
+    pub fn get_distance_km(&self) -> f64 {
+        self.distance_km
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct CategoryFilter<ID: Identifier> {
     pub category_ids: HashSet<CategoryID<ID>>,
 }
@@ -36,8 +68,16 @@ pub struct EventFilter<ID: Identifier> {
     pub coordinate_filter: CoordinateFilter,
     pub category_filter: Option<CategoryFilter<ID>>,
     pub location_filter: Option<LocationFilter<ID>>,
-    pub page_number: usize,
-    pub page_size: usize,
+    pub pagination: PaginationRequest,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct EventFilterSanitized<ID: Identifier> {
+    pub datetime_filter: Option<DateTimeFilter>,
+    pub coordinate_filter: CoordinateFilterSanitized,
+    pub category_filter: Option<CategoryFilter<ID>>,
+    pub location_filter: Option<LocationFilter<ID>>,
+    pub pagination: PaginationRequestSanitized,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

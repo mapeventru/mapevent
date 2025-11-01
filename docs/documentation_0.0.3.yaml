@@ -12,7 +12,6 @@ servers:
 
 paths:
   # User endpoints
-
   # /users:
   #   post:
   #     summary: Create a new user
@@ -39,6 +38,14 @@ paths:
       summary: Acquire OTP
       tags:
         - Auth
+      parameters:
+        - name: otp_request_id
+          description: OTP request Id
+          in: query
+          required: false
+          schema:
+            type: string
+          example: 8D8AC610-566D-4EF0-9C22-186B2A5ED793
       requestBody:
         required: true
         content:
@@ -50,6 +57,7 @@ paths:
                 properties:
                   username:
                     type: string
+                    example: "@map_event_test_user"
       responses:
         '200':
           description: OTP sent
@@ -66,6 +74,14 @@ paths:
       summary: Acquire JWT
       tags:
         - Auth
+      parameters:
+        - name: otp_request_id
+          description: OTP request Id
+          in: query
+          required: false
+          schema:
+            type: string
+          example: 8D8AC610-566D-4EF0-9C22-186B2A5ED793
       requestBody:
         required: true
         content:
@@ -75,8 +91,10 @@ paths:
                 properties:
                   username:
                     type: string
+                    example: "map_event_test_user"
                   otp_code:
                     type: string
+                    example: "1234"
       responses:
         '200':
           description: Got JWT
@@ -206,17 +224,6 @@ paths:
         - Subscriptions
       security:
         - bearerAuth: []
-      parameters:
-        - name: page_number
-          in: query
-          required: true
-          schema:
-            type: integer
-        - name: page_size
-          in: query
-          required: true
-          schema:
-            type: integer
       responses:
         '200':
           description: Subscriptions found
@@ -230,48 +237,41 @@ paths:
                     items:
                       $ref: '#/components/schemas/SubscriptionResponse'
                   pagination:
-                    type: object
-                    properties:
-                      page_size:
-                        type: integer
-                      current_page:
-                        type: integer
-                      max_page:
-                        type: integer
+                    $ref: '#/components/schemas/PaginationResponse'
         '403': 
           description: Not enough permissions
           
           
   /users/{user_id}/subscriptions/{sub_id}:
-    parameters:
-      - name: user_id
-        description: user ID
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: sub_id
-        description: subscription ID
-        in: path
-        required: true
-        schema:
-          type: integer
+  #   parameters:
+  #     - name: user_id
+  #       description: user ID
+  #       in: path
+  #       required: true
+  #       schema:
+  #         type: integer
+  #     - name: sub_id
+  #       description: subscription ID
+  #       in: path
+  #       required: true
+  #       schema:
+  #         type: integer
           
-    get:
-      summary: Search subscriptions by user ID and subscription ID
-      tags:
-        - Subscriptions
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Subscriptions found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SubscriptionResponse'
-        '403': 
-          description: Not enough permissions
+  #   get:
+  #     summary: Search subscriptions by user ID and subscription ID
+  #     tags:
+  #       - Subscriptions
+  #     security:
+  #       - bearerAuth: []
+  #     responses:
+  #       '200':
+  #         description: Subscriptions found
+  #         content:
+  #           application/json:
+  #             schema:
+  #               $ref: '#/components/schemas/SubscriptionResponse'
+  #       '403': 
+  #         description: Not enough permissions
           
   # /users/subscriptions:
   #   get:
@@ -312,13 +312,13 @@ paths:
       parameters:
         - name: user_id
           description: user ID
-          in: query
+          in: path
           required: true
           schema:
             type: integer
         - name: sub_id
           description: subscription ID
-          in: query
+          in: path
           required: true
           schema:
             type: integer
@@ -354,7 +354,8 @@ paths:
         '403': 
           description: Not enough permissions
           
-    get:
+  /organizers/search:
+    post:
       summary: Search organizers by name
       tags:
         - Organizers
@@ -364,16 +365,13 @@ paths:
           required: true
           schema:
             type: string
-        - name: page_number
-          in: query
-          required: true
-          schema:
-            type: integer
-        - name: page_size
-          in: query
-          required: true
-          schema:
-            type: integer
+            example: "My Organizer Name"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaginationRequest'
       responses:
         '200':
           description: Organizers found
@@ -387,14 +385,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/OrganizerResponse'
                   pagination:
-                    type: object
-                    properties:
-                      page_size:
-                        type: integer
-                      current_page:
-                        type: integer
-                      max_page:
-                        type: integer
+                    $ref: '#/components/schemas/PaginationResponse'
         '404':
           description: Organizers not found
           
@@ -409,6 +400,7 @@ paths:
           required: true
           schema:
             type: integer
+            example: 123
       responses:
         '200':
           description: Organizers found
@@ -467,27 +459,29 @@ paths:
                 $ref: '#/components/schemas/LocationResponse'
         '403': 
           description: Not enough permissions
+        '500': 
+          description: Internal server error
 
-    get:
+  /locations/search:
+    post:
       summary: Search locations by address
       tags:
         - Locations
-      parameters:
-        - name: address
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: page_number
-          in: query
-          required: true
-          schema:
-            type: integer
-        - name: page_size
-          in: query
-          required: true
-          schema:
-            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - address
+                - pagination
+              properties:
+                address:
+                  type: string
+                  example: "UK, Clayton, 20 Friar Street"
+                pagination:
+                  $ref: '#/components/schemas/PaginationRequest'
       responses:
         '200':
           description: Location found
@@ -501,14 +495,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/LocationResponse'
                   pagination:
-                    type: object
-                    properties:
-                      page_size:
-                        type: integer
-                      current_page:
-                        type: integer
-                      max_page:
-                        type: integer
+                    $ref: '#/components/schemas/PaginationResponse'
         '404':
           description: Location not found
 
@@ -523,16 +510,7 @@ paths:
           required: true
           schema:
             type: integer
-        - name: page_number
-          in: query
-          required: true
-          schema:
-            type: integer
-        - name: page_size
-          in: query
-          required: true
-          schema:
-            type: integer
+            example: 123
       responses:
         '200':
           description: Location found
@@ -585,7 +563,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EventResponse'
+                type: integer
+                example: 123
         '403': 
           description: Not enough permissions
 
@@ -602,6 +581,7 @@ paths:
           required: true
           schema:
             type: integer
+            example: 123
       requestBody:
         required: true
         content:
@@ -611,6 +591,11 @@ paths:
       responses:
         '200':
           description: Event published successfully
+          content:
+            application/json:
+              schema:
+                type: integer
+                example: 123
         '403': 
           description: Not enough permissions
         '404':
@@ -626,6 +611,7 @@ paths:
           required: true
           schema:
             type: integer
+            example: 123
       responses:
         '200':
           description: Event found
@@ -650,13 +636,21 @@ paths:
           required: true
           schema:
             type: integer
+            example: 123
       responses:
         '200':
           description: Event removed successfully
+          content:
+            application/json:
+              schema:
+                type: integer
+                example: 123
         '403': 
           description: Not enough permissions
         '404':
           description: Event not found
+        '422':
+          description: Unprocessable entity
 
   /events/search:
     post:
@@ -682,14 +676,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/EventResponse'
                   pagination:
-                    type: object
-                    properties:
-                      page_size:
-                        type: integer
-                      current_page:
-                        type: integer
-                      max_page:
-                        type: integer
+                    $ref: '#/components/schemas/PaginationResponse'
                       
 components:
   securitySchemes:
@@ -748,20 +735,30 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         last_name:
           type: string
+          example: "Lastname"
         first_name:
           type: string
+          example: "Firstname"
         email:
           type: string
+          format: email
+          example: "abc@ab.cd"
         phone:
           type: string
+          format: phone
+          example: "+19991234567"
         tg_account:
           type: string
+          example: "@username"
         role:
           type: string
+          example: "default"
         rating:
           type: integer
+          example: 100
 
     OrganizerCreationRequest:
       type: object
@@ -770,27 +767,39 @@ components:
       properties:
         name:
           type: string
+          example: "The Organizer"
         email:
           type: string
           format: email
+          example: "abc@ab.org"
         phone:
           type: string
+          format: phone
+          example: "+19991234567"
         tg_account:
           type: string
+          example: "@orgname"
 
     OrganizerResponse:
       type: object
       properties:
         id:
           type: integer
+          example: 123
         name:
           type: string
+          example: "The Organizer"
         email:
           type: string
+          format: email
+          example: "abc@ab.org"
         phone:
           type: string
+          format: phone
+          example: "+19991234567"
         tg_account:
           type: string
+          example: "@orgname"
 
     LocationCreationRequest:
       type: object
@@ -801,101 +810,41 @@ components:
       properties:
         address:
           type: string
+          example: "UK, Clayton, 20 Friar Street"
         latitude:
-          type: string
+          type: number
+          format: double
+          example: 55.45
+          minimum: -90
+          maximum: 90
         longitude:
-          type: string
+          type: number
+          format: double
+          example: 70.45
+          minimum: -180
+          maximum: 180
 
     LocationResponse:
       type: object
       properties:
         id:
           type: integer
+          example: 123
         address:
           type: string
+          example: "UK, Clayton, 20 Friar Street"
         latitude:
-          type: string
-        longitude:
-          type: string
-
-    EventEditRequest:
-      type: object
-      properties:
-        title:
-          type: string
-          nullable: true
-        description:
-          type: string
-          nullable: true
-        status:
-          type: string
-          nullable: true
-        user_id:
-          type: integer
-          nullable: true
-        location_id:
-          type: integer
-          nullable: true
-        organizer_id:
-          type: integer
-          nullable: true
-        category_ids:
-          type: array
-          nullable: true
-          items:
-            type: string
-        latitude:
-          type: string
-          nullable: true
-        longitude:
-          type: string
-          nullable: true
-        start_datetime:
-          type: string
-          nullable: true
-          format: date-time
-        end_datetime:
-          type: string
-          nullable: true
-          format: date-time
-        image_path:
-          type: string
-          nullable: true
-
-    EventSearchQuery:
-      type: object
-      required:
-        - page_number
-        - page_size
-      properties:
-        target_latitude:
-          nullable: true
           type: number
           format: double
+          example: 55.45
           minimum: -90
           maximum: 90
-        target_longitude:
-          nullable: true
+        longitude:
           type: number
           format: double
+          example: 70.45
           minimum: -180
           maximum: 180
-        max_distance_km:
-          type: number
-          format: double
-          minimum: 0
-          exclusiveMinimum: true
-        category_ids:
-          nullable: true
-          type: array
-          items:
-            type: integer
-        page_number:
-          type: integer
-          format: int32
-        page_size:
-          type: integer
-          format: int32
 
     EventCreationRequest:
       type: object
@@ -914,64 +863,243 @@ components:
       properties:
         title:
           type: string
+          example: "Event title"
         description:
           type: string
+          example: "Event description"
         user_id:
-          type: integer
+          type: string
+          example: "1"
         location_id:
-          type: integer
+          type: string
+          example: "2"
         organizer_id:
-          type: integer
+          type: string
+          example: "3"
         category_ids:
           type: array
           items:
             type: string
+          example: ["1", "2"]
         latitude:
-          type: string
+          type: number
+          format: double
+          example: 55.45
+          minimum: -90
+          maximum: 90
         longitude:
-          type: string
+          type: number
+          format: double
+          example: 70.45
+          minimum: -180
+          maximum: 180
         start_datetime:
           type: string
           format: date-time
+          example: 2025-10-21T14:29:00.265Z
         end_datetime:
           type: string
           format: date-time
+          example: 2025-10-22T14:29:00.265Z
         image_path:
           type: string
+          example: "/icon.jpg"
 
+    EventEditRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+          example: "New title"
+        description:
+          type: string
+          nullable: true
+          example: "New description"
+        status:
+          type: string
+          nullable: true
+          example: "on_moderation"
+          enum: ["on_moderation", "published"]
+        user_id:
+          type: string
+          nullable: true
+          example: "1"
+        location_id:
+          type: string
+          nullable: true
+          example: "2"
+        organizer_id:
+          type: string
+          nullable: true
+          example: "3"
+        category_ids:
+          type: array
+          nullable: true
+          items:
+            type: string
+          example: ["1", "2"]
+        latitude:
+          type: number
+          nullable: true
+          format: double
+          example: 55.45
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          nullable: true
+          format: double
+          example: 70.45
+          minimum: -180
+          maximum: 180
+        start_datetime:
+          type: string
+          nullable: true
+          format: date-time
+          example: 2025-10-21T14:29:00.265Z
+        end_datetime:
+          type: string
+          nullable: true
+          format: date-time
+          example: 2025-10-22T14:29:00.265Z
+        image_path:
+          type: string
+          nullable: true
+          example: "/icon.jpg"
+
+    EventSearchQuery:
+      type: object
+      required:
+        - coordinate_filter
+        - pagination
+      properties:
+        datetime_filter:
+          nullable: true
+          type: object
+          properties:
+            start_datetime:
+              nullable: false
+              type: string
+              format: date-time
+              example: 2025-04-29T14:29:00.265Z
+            end_datetime:
+              nullable: false
+              type: string
+              format: date-time
+              example: 2025-04-30T14:29:00.265Z
+          
+        coordinate_filter:
+          nullable: false
+          type: object
+          required:
+            - target_coordinates
+          properties:
+            target_coordinates:
+              nullable: false
+              type: object
+              required:
+                - latitude
+                - longitude
+              properties:
+                latitude:
+                  nullable: false
+                  type: number
+                  format: double
+                  example: 55.45
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  nullable: false
+                  type: number
+                  format: double
+                  example: 37.37
+                  minimum: -180
+                  maximum: 180
+            distance_km:
+              nullable: true
+              type: number
+              format: double
+              minimum: 0
+              exclusiveMinimum: true
+              example: 100
+              
+        category_filter:
+          nullable: true
+          type: object
+          properties:
+            category_ids:
+              type: array
+              nullable: false
+              items:
+                type: string
+              example: ["1", "2"]
+          
+        location_filter:
+          nullable: true
+          type: object
+          properties:
+            target_location_id:
+              nullable: false
+              type: string
+              example: "1"
+          
+        pagination:
+          $ref: '#/components/schemas/PaginationRequest'
+          
     EventResponse:
       type: object
       properties:
         id:
-          type: integer
+          type: string
+          example: "123"
         title:
           type: string
+          example: "Some event title"
         description:
           type: string
+          example: "Some event description"
         user_id:
-          type: integer
+          type: string
+          example: "1"
         location_id:
-          type: integer
+          type: string
+          example: "2"
         organizer_id:
-          type: integer
+          type: string
+          example: "3"
         category_ids:
           type: array
           items:
             type: string
+          example: ["1", "2"]
         latitude:
-          type: string
+          type: number
+          format: double
+          example: 55.45
+          minimum: -90
+          maximum: 90
         longitude:
-          type: string
+          type: number
+          format: double
+          example: 37.37
+          minimum: -180
+          maximum: 180
         start_datetime:
           type: string
           format: date-time
+          example: 2025-10-21T14:29:00.265Z
         end_datetime:
           type: string
           format: date-time
+          example: 2025-10-22T14:29:00.265Z
         image_path:
           type: string
+          example: "/icon.jpg"
         status:
           type: string
+          example: "published"
+          enum: ["on_moderation", "published"]
 
     SubscriptionCreationRequest:
       type: object
@@ -998,6 +1126,44 @@ components:
           type: integer
         target_id:
           type: integer
+          
+    PaginationRequest:
+      type: object
+      required:
+        - current_page
+        - page_size
+      properties:
+        current_page:
+          type: integer
+          format: int64
+          example: 0
+          
+        page_size:
+          type: integer
+          format: int64
+          example: 10
+          
+    PaginationResponse:
+      type: object
+      required:
+        - current_page
+        - page_size
+        - last_page
+      properties:
+        current_page:
+          type: integer
+          format: int64
+          example: 0
+          
+        page_size:
+          type: integer
+          format: int64
+          example: 10
+          
+        last_page:
+          type: integer
+          format: int64
+          example: 10
 
   parameters:
     UserIdPath:
@@ -1017,7 +1183,6 @@ components:
       description: Event ID
 
 tags:
-  # - name: default
   - name: Auth
     description: Authentication utils
   - name: Users

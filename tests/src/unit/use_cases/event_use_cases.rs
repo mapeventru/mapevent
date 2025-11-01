@@ -11,6 +11,7 @@ mod unit_tests {
     use domain::entities::coordinates::{Coordinates, Latitude, Longitude};
     use domain::entities::event::{CategoryFilter, CoordinateFilter, EventFilter};
     use domain::entities::identifiers::{CategoryID, EventID, Identifier};
+    use domain::entities::pagination::PaginationRequest;
     use domain::entities::user::UserRole;
     use domain::repositories::event_repository::MockEventRepository;
     use infrastructure::logging::mock_logger::MockLogger;
@@ -93,7 +94,7 @@ mod unit_tests {
             .never()
             .return_once(|_e| Ok(EventID::new(0)));
         let mut event_creation_request = EventMother::event_creation_request(0);
-        event_creation_request.latitude = "-91".to_owned();
+        event_creation_request.latitude = -91.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -113,7 +114,7 @@ mod unit_tests {
             .never()
             .return_once(|_e| Ok(EventID::new(0)));
         let mut event_creation_request = EventMother::event_creation_request(0);
-        event_creation_request.latitude = "91".to_owned();
+        event_creation_request.latitude = 91.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -133,7 +134,7 @@ mod unit_tests {
             .never()
             .return_once(|_e| Ok(EventID::new(0)));
         let mut event_creation_request = EventMother::event_creation_request(0);
-        event_creation_request.longitude = "-181".to_owned();
+        event_creation_request.longitude = -181.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -153,7 +154,7 @@ mod unit_tests {
             .never()
             .return_once(|_e| Ok(EventID::new(0)));
         let mut event_creation_request = EventMother::event_creation_request(0);
-        event_creation_request.longitude = "181".to_owned();
+        event_creation_request.longitude = 181.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -224,11 +225,10 @@ mod unit_tests {
                         return Ok(vec![]);
                     }
                     let target_coordinates = &filter.coordinate_filter.target_coordinates;
-                    if let Some(distance_km) = filter.coordinate_filter.distance_km {
-                        let event_coordinates = res[0].get_coordinates();
-                        if !event_coordinates.in_distance(target_coordinates, distance_km) {
-                            return Ok(vec![]);
-                        }
+                    let distance_km = filter.coordinate_filter.distance_km;
+                    let event_coordinates = res[0].get_coordinates();
+                    if !event_coordinates.in_distance(target_coordinates, distance_km) {
+                        return Ok(vec![]);
                     }
                     return Ok(res);
                 }
@@ -248,12 +248,14 @@ mod unit_tests {
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            page_number: 0,
-            page_size: 10,
+            pagination: PaginationRequest {
+                page_size: 10,
+                current_page: 0,
+            },
         };
         let find_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let found = block_on(find_use_case.execute(request_id, (50.0, 100, filter)))
+        let found = block_on(find_use_case.execute(request_id, (filter, 50.0, 100)))
             .expect("Should succeed");
 
         assert_eq!(found.len(), 1);
@@ -290,11 +292,10 @@ mod unit_tests {
                         return Ok(vec![]);
                     }
                     let target_coordinates = &filter.coordinate_filter.target_coordinates;
-                    if let Some(distance_km) = filter.coordinate_filter.distance_km {
-                        let event_coordinates = res[0].get_coordinates();
-                        if !event_coordinates.in_distance(target_coordinates, distance_km) {
-                            return Ok(vec![]);
-                        }
+                    let distance_km = filter.coordinate_filter.distance_km;
+                    let event_coordinates = res[0].get_coordinates();
+                    if !event_coordinates.in_distance(target_coordinates, distance_km) {
+                        return Ok(vec![]);
                     }
                     return Ok(res);
                 }
@@ -313,12 +314,14 @@ mod unit_tests {
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            page_number: 0,
-            page_size: 10,
+            pagination: PaginationRequest {
+                page_size: 10,
+                current_page: 0,
+            },
         };
         let find_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let found = block_on(find_use_case.execute(request_id, (50.0, 100, filter)))
+        let found = block_on(find_use_case.execute(request_id, (filter, 50.0, 100)))
             .expect("Should succeed");
 
         assert_eq!(found.is_empty(), true);

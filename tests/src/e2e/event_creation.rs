@@ -9,6 +9,7 @@ mod e2e_tests {
     use application::use_cases::event::find_event_use_case::FindEventUseCase;
     use application::use_cases::interfaces::AbstractUseCase;
     use application::use_cases::user::find_user_by_tg_account_use_case::FindUserByTgAccountUseCase;
+    use axum_server::tg_bot::TelegramOTPService;
     use domain::entities::tg_account::TgAccount;
     use domain::entities::user::UserRole;
     use domain::repositories::location_repository::LocationRepository;
@@ -16,11 +17,11 @@ mod e2e_tests {
     use domain::repositories::user_repository::UserRepository;
     use infrastructure::logging::mock_logger::MockLogger;
     use infrastructure::repositories::seaorm::seaorm_event_repository::SeaormEventRepository;
-
     use infrastructure::repositories::seaorm::seaorm_location_repository::SeaormLocationRepository;
     use infrastructure::repositories::seaorm::seaorm_organizer_repository::SeaormOrganizerRepository;
     use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
     use sea_orm::DatabaseConnection;
+
     use uuid::Uuid;
 
     pub async fn common_params() -> (Uuid, MockLogger, SeaormEventRepository, TestContext) {
@@ -58,6 +59,13 @@ mod e2e_tests {
         let reference_user = UserMother::entity(1);
         let user_repo = SeaormUserRepository::new(ctx.conn.clone());
         let tg_account = TgAccount::new("@tg_username").unwrap();
+        let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
+        let tg_server = std::env::var("TG_SERVER").unwrap();
+        let telegram_service = TelegramOTPService::new(tg_bot_token, tg_server).await;
+        let telegram_service_for_bot = telegram_service.clone();
+        tokio::spawn(async move {
+            telegram_service_for_bot.start_bot_listener().await;
+        });
 
         let user_find_use_case = FindUserByTgAccountUseCase::new(&user_repo, &logger);
         let user = user_find_use_case

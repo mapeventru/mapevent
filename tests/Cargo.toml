@@ -7,6 +7,7 @@ edition = "2021"
 domain = { path = "../domain" }
 application = { path = "../application" }
 infrastructure = { path = "../infrastructure" }
+axum_server = { path = "../axum_server" }
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -26,3 +27,4 @@ mockall.workspace = true
 regex = "1.0"
 csv = "1.3.1"
 dotenv = "0.15.0"
+reqwest = "0.12.24"

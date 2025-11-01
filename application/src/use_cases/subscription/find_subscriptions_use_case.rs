@@ -2,8 +2,9 @@ use crate::{logging::logger::Logger, use_cases::interfaces::AbstractUseCase};
 use async_trait::async_trait;
 use domain::{
     entities::{
-        identifiers::{Identifier, SubscriptionID},
+        identifiers::{Identifier, SubscriptionID, UserID},
         subscription::Subscription,
+        user::UserRole,
     },
     errors::{ApiError, ErrorHandlingUtils},
     repositories::subscription_repository::SubscriptionRepository,
@@ -32,18 +33,30 @@ impl<'a, 'b, ID: Identifier, R: SubscriptionRepository<ID>, L: Logger>
 
 #[async_trait]
 impl<'a, 'b, ID: Identifier, R: SubscriptionRepository<ID>, L: Logger>
-    AbstractUseCase<SubscriptionID<ID>, Option<Subscription<ID>>>
-    for FindSubscriptionUseCase<'a, 'b, ID, R, L>
+    AbstractUseCase<
+        (SubscriptionID<ID>, UserRole, UserID<ID>, UserID<ID>),
+        Option<Subscription<ID>>,
+    > for FindSubscriptionUseCase<'a, 'b, ID, R, L>
 {
     async fn execute(
         &self,
         request_id: Uuid,
-        subscription_id: SubscriptionID<ID>,
+        (subscription_id, operator_role, operator_id, user_id): (
+            SubscriptionID<ID>,
+            UserRole,
+            UserID<ID>,
+            UserID<ID>,
+        ),
     ) -> Result<Option<Subscription<ID>>, ApiError> {
         self.logger.info(
             request_id,
             &format!("Subscription[{:?}] find request", subscription_id),
         );
+        if operator_id != user_id && operator_role < UserRole::Moderator {
+            let err_msg = "Failed to find subscription of another user";
+            self.logger.warn(request_id, err_msg);
+            return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+        }
         let find_result = self.repository.find_by_id(subscription_id.clone()).await;
         match find_result {
             Ok(found) => {

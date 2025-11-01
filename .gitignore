@@ -13,3 +13,5 @@ allure-report/
 test_db
 allure
 *.txt
+target_docker
+docker-compose-db.yml

@@ -1,6 +1,4 @@
 use arc_swap::ArcSwap;
-use axum::response::IntoResponse;
-use hyper::StatusCode;
 use log::{info, warn};
 use serde::Deserialize;
 use std::collections::hash_map::DefaultHasher;
@@ -23,7 +21,7 @@ type LogHandle =
 #[derive(Deserialize, Clone, Debug)]
 pub struct AppConfig {
     pub max_search_radius: f64,
-    pub max_page_size: usize,
+    pub max_page_size: u64,
     pub min_user_post_score: u32,
     pub log_level: String,
 }
@@ -57,7 +55,7 @@ pub async fn watch_config(
 
                 if new_hash != current_hash {
                     config.store(Arc::new(new_config));
-                    set_log_level(handler, config.load().log_level.to_owned()).await;
+                    _ = set_log_level(handler, config.load().log_level.to_owned()).await;
                     info!("Config reloaded");
                 }
             }
@@ -69,24 +67,23 @@ pub async fn watch_config(
     }
 }
 
-pub async fn set_log_level(handler: &LogHandle, level: String) -> impl IntoResponse {
+pub async fn set_log_level(handler: &LogHandle, level: String) -> Result<(), String> {
     let new_filter = match level.to_lowercase().as_str() {
         "error" => EnvFilter::new("error"),
         "warn" => EnvFilter::new("warn"),
         "info" => EnvFilter::new("info"),
         "debug" => EnvFilter::new("debug"),
         "trace" => EnvFilter::new("trace"),
-        _ => return (StatusCode::BAD_REQUEST, "Invalid log level").into_response(),
+        _ => return Err("Invalid log level".to_owned()),
     };
 
     if let Err(e) = handler.reload(new_filter) {
-        tracing::error!("Failed to reload log level: {}", e);
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to change log level",
-        )
-            .into_response();
+        let err_msg = format!("Failed to reload log level: {}", e);
+        tracing::error!(err_msg);
+        return Err(err_msg);
     }
 
-    (StatusCode::OK, format!("Log level changed to {}", level)).into_response()
+    let msg = format!("Log level changed to {}", level);
+    tracing::info!(msg);
+    Ok(())
 }

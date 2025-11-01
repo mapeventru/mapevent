@@ -6,6 +6,7 @@ use domain::dto::commands::organizer::OrganizerCreationData;
 use domain::entities::email::Email;
 use domain::entities::identifiers::OrganizerID;
 use domain::entities::organizer::OrganizerName;
+use domain::entities::pagination::PaginationRequestSanitized;
 use domain::entities::phone::Phone;
 use domain::entities::tg_account::TgAccount;
 use domain::errors::ErrorHandlingUtils;
@@ -416,11 +417,10 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
     async fn search(
         &self,
         name: &str,
-        page_number: usize,
-        page_size: usize,
+        pagination: PaginationRequestSanitized,
     ) -> Result<Vec<Organizer>, Box<dyn Error + Send + Sync>> {
-        let offset: u64 = (page_number * page_size) as u64;
-        let limit: u64 = page_size as u64;
+        let offset = pagination.get_offset();
+        let limit = pagination.get_page_size();
         let search_result = Organizers::find()
             .offset(offset)
             .limit(limit)
@@ -478,5 +478,14 @@ impl OrganizerRepository<i32> for SeaormOrganizerRepository {
             result.push(organizer);
         }
         Ok(result)
+    }
+
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        let count = Organizers::find().count(&self.db).await?;
+        let max_page = count / page_size;
+        Ok(max_page)
     }
 }

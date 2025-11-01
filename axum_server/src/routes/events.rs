@@ -1,8 +1,10 @@
-use crate::{AppError, AppState, CategoriesResponse, CategoryItem, EventsResponse};
+use crate::routes::auth::LoggingJson;
+use crate::{AppError, AppState, CategoriesResponse, CategoryItem};
 use application::use_cases::category::get_all_categories_use_case::GetAllCategoriesUseCase;
 use application::use_cases::event::create_event_use_case::CreateEventUseCase;
 use application::use_cases::event::edit_event_use_case::EditEventUseCase;
 use application::use_cases::event::find_event_use_case::FindEventUseCase;
+use application::use_cases::event::get_events_last_page_use_case::GetEventsLastPageUseCase;
 use application::use_cases::event::remove_event_use_case::RemoveEventUseCase;
 use application::use_cases::event::search_events_use_case::SearchEventsUseCase;
 use application::use_cases::interfaces::AbstractUseCase;
@@ -17,9 +19,11 @@ use axum::{
 use domain::dto::requests::event::{EventCreationRequest, EventEditRequest};
 use domain::entities::event::{Event, EventFilter};
 use domain::entities::identifiers::{EventID, UserID};
+use domain::entities::pagination::PaginationResponse;
 use domain::entities::user::UserRole;
 use domain::errors::ErrorHandlingUtils;
 use infrastructure::logging::logger::LogLogger;
+use serde::Serialize;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::atomic::Ordering;
@@ -27,24 +31,43 @@ use tokio::fs::File;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
+#[derive(Debug, Serialize)]
+pub struct EventsResponse {
+    pub events: Vec<Event<i32>>,
+    pub pagination: PaginationResponse,
+}
+
 #[axum::debug_handler]
 pub async fn search_events(
     Extension(request_id): Extension<Uuid>,
     State(state): State<AppState>,
-    Json(mut filter): Json<EventFilter<i32>>,
+    LoggingJson(filter): LoggingJson<EventFilter<i32>>,
 ) -> Result<Json<EventsResponse>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
     let logger = LogLogger::new(rate).unwrap();
     let event_repository = &*state.event_repository.read().await;
+    let get_last_page_use_case = GetEventsLastPageUseCase::new(event_repository, &logger);
     let search_use_case = SearchEventsUseCase::new(event_repository, &logger);
-    filter.location_filter = None;
+    let current_page = filter.pagination.current_page;
     let max_radius = state.config.load().max_search_radius;
     let max_page_size = state.config.load().max_page_size;
-    let events: Vec<Event<i32>> = search_use_case
-        .execute(request_id, (max_radius, max_page_size, filter))
+
+    let last_page = get_last_page_use_case
+        .execute(request_id, (filter.pagination.page_size, max_page_size))
         .await
         .map_err(|e| AppError(e))?;
-    let response = EventsResponse { events };
+
+    let events = search_use_case
+        .execute(request_id, (filter, max_radius, max_page_size))
+        .await
+        .map_err(|e| AppError(e))?;
+
+    let pagination = PaginationResponse {
+        // page_size: search_results.page_size,
+        current_page,
+        last_page,
+    };
+    let response = EventsResponse { events, pagination };
     Ok(Json(response))
 }
 
@@ -61,7 +84,6 @@ pub async fn create_event(
     let user_repository = &*state.user_repository.read().await;
     let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
     let create_use_case = CreateEventUseCase::new(event_repository, &logger);
-
     let search_result = find_user_by_id_use_case
         .execute(request_id, (user_id.clone(), UserRole::System, user_id))
         .await;
@@ -180,6 +202,7 @@ pub async fn find_event(
         }
     }
 }
+
 pub async fn delete_event(
     Extension(request_id): Extension<Uuid>,
     Extension(user_role): Extension<UserRole>,

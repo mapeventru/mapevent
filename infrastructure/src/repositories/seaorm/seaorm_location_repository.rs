@@ -7,6 +7,7 @@ use domain::entities::coordinates::Coordinates;
 use domain::entities::coordinates::Latitude;
 use domain::entities::coordinates::Longitude;
 use domain::entities::identifiers::LocationID;
+use domain::entities::pagination::PaginationRequestSanitized;
 use domain::repositories::location_repository::LocationRepository;
 use sea_orm::prelude::*;
 use sea_orm::sea_query::Func;
@@ -160,11 +161,10 @@ impl LocationRepository<i32> for SeaormLocationRepository {
     async fn search(
         &self,
         address: &str,
-        page_number: usize,
-        page_size: usize,
+        pagination: PaginationRequestSanitized,
     ) -> Result<Vec<Location>, Box<dyn Error + Send + Sync>> {
-        let offset: u64 = (page_number * page_size) as u64;
-        let limit: u64 = page_size as u64;
+        let offset = pagination.get_offset();
+        let limit = pagination.get_page_size();
         let search_result = Locations::find()
             .offset(offset)
             .limit(limit)
@@ -187,5 +187,14 @@ impl LocationRepository<i32> for SeaormLocationRepository {
             result.push(location);
         }
         Ok(result)
+    }
+
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        let count = Locations::find().count(&self.db).await?;
+        let max_page = count / page_size;
+        Ok(max_page)
     }
 }

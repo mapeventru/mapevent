@@ -1,6 +1,7 @@
 use std::{error::Error, fmt};
 
 #[derive(Debug, Clone, Copy)]
+#[repr(u16)]
 pub enum StatusCode {
     ClientError = 400,
     Unauthorized = 401,

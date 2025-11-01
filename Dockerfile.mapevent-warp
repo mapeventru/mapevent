@@ -1,0 +1,18 @@
+FROM debian:bookworm-slim AS builder
+RUN apt-get update && \
+    apt-get install -y \
+        curl \
+        ca-certificates \
+        build-essential \
+        pkg-config \
+        libssl-dev && \
+    rm -rf /var/lib/apt/lists/*
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.89.0-x86_64-unknown-linux-gnu
+ENV PATH="/root/.cargo/bin:${PATH}"
+RUN rustc --version
+RUN mkdir -p /usr/local/cargo/registry && \
+    mkdir -p /usr/local/cargo/git
+ENV CARGO_HOME=/usr/local/cargo
+WORKDIR /usr/src/app
+RUN mkdir -p /usr/src/app/target
+CMD ["cargo", "run", "--release", "--package", "mapevent-server"]

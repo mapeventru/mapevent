@@ -52,20 +52,8 @@ impl<ID: Identifier> EventCreationData<ID> {
             })?;
             category_ids.insert(category_id);
         }
-        let raw_latitude = request.latitude.parse::<f64>().map_err(|e| {
-            let err_msg = format!(
-                "failed to parse coordinates (latitude: '{}', longitude: '{}')",
-                request.latitude, request.longitude
-            );
-            ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        })?;
-        let raw_longitude = request.longitude.parse::<f64>().map_err(|e| {
-            let err_msg = format!(
-                "failed to parse coordinates (latitude: '{}', longitude: '{}')",
-                request.latitude, request.longitude
-            );
-            ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        })?;
+        let raw_latitude = request.latitude;
+        let raw_longitude = request.longitude;
         let latitude = Latitude::new(raw_latitude).map_err(|e| {
             ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
         })?;

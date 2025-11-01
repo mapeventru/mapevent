@@ -5,6 +5,7 @@ pub mod event;
 pub mod identifiers;
 pub mod location;
 pub mod organizer;
+pub mod pagination;
 pub mod phone;
 pub mod role_request;
 pub mod subscription;

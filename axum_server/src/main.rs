@@ -10,16 +10,16 @@ use axum::routing::delete;
 use domain::errors::ApiError;
 use domain::errors::StatusCode as DomainStatusCode;
 use hyper::StatusCode;
+use infrastructure::repositories::seaorm::seaorm_subscription_repository::SeaormSubscriptionRepository;
 use routes::auth::*;
 use routes::events::*;
 use routes::locations::*;
 use routes::organizers::*;
 use routes::users::*;
+use routes::users_subscriptions::*;
 
 use auth::AuthService;
 use config::AppConfig;
-use domain::entities::event::Event;
-use domain::entities::identifiers::CategoryID;
 use infrastructure::repositories::seaorm::seaorm_organizer_repository::SeaormOrganizerRepository;
 use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
 use infrastructure::repositories::seaorm::{
@@ -42,7 +42,6 @@ use axum::{
 };
 use log::warn;
 use metrics::Sampler;
-use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -53,68 +52,20 @@ use tracing::debug;
 use tracing_subscriber::{filter, layer::SubscriberExt, reload, util::SubscriberInitExt};
 use uuid::Uuid;
 
-#[derive(Debug, Deserialize)]
-pub struct GeoFilter {
-    pub latitude: f64,
-    pub longitude: f64,
-    pub radius_km: f64,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CategoryFilter {
-    pub categories: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DateFilter {
-    pub start_date: Option<String>,
-    pub end_date: Option<String>,
-}
-
 #[derive(Clone)]
 pub struct AppState {
     pub sampler: Arc<Sampler>,
     pub config: Arc<ArcSwap<AppConfig>>,
     pub event_repository: Arc<RwLock<SeaormEventRepository>>,
     pub user_repository: Arc<RwLock<SeaormUserRepository>>,
+    pub subscription_repository: Arc<RwLock<SeaormSubscriptionRepository>>,
     pub location_repository: Arc<RwLock<SeaormLocationRepository>>,
     pub organizer_repository: Arc<RwLock<SeaormOrganizerRepository>>,
     pub category_repository: Arc<RwLock<SeaormCategoryRepository>>,
     auth_service: Arc<AuthService>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct EventsResponse {
-    pub events: Vec<Event<i32>>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct CategoryItem {
-    pub id: CategoryID<i32>,
-    pub name: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct CategoriesResponse {
-    pub categories: Vec<CategoryItem>,
-}
-
 pub struct AppError(ApiError);
-
-// impl IntoResponse for AppError {
-//     fn into_response(self) -> axum::response::Response {
-//         let (status, error_message) = match self {
-//             AppError::NotFound => (StatusCode::NOT_FOUND, "Resource not found"),
-//             AppError::InternalServerError => {
-//                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
-//             }
-//             AppError::UnprocessableContent => {
-//                 (StatusCode::UNPROCESSABLE_ENTITY, "Unprocessable entity")
-//             }
-//         };
-//         (status, error_message).into_response()
-//     }
-// }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> axum::response::Response {
@@ -139,9 +90,11 @@ async fn main() {
     dotenv::dotenv().ok();
     let config_path_raw = std::env::var("CONFIG_PATH").unwrap();
     let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
+    let tg_server = std::env::var("TG_SERVER").unwrap();
     let config_path = PathBuf::from_str(&config_path_raw).unwrap();
     let initial_config = Arc::new(config::load_config(&config_path).await.unwrap());
     let config = Arc::new(ArcSwap::from(initial_config));
+
     let fmt_layer = tracing_subscriber::fmt::layer()
         .with_target(false)
         .with_level(true)
@@ -159,36 +112,47 @@ async fn main() {
                 .add_directive("sea_orm=warn".parse().unwrap()),
         )
         .init();
+
     let db_url = std::env::var("DATABASE_URL").unwrap();
     debug!("connecting to db...");
     let conn = connection::get_sea_orm_connection(&db_url).await.unwrap();
     let event_repository = Arc::new(RwLock::new(SeaormEventRepository::new(conn.clone())));
     let user_repository = Arc::new(RwLock::new(SeaormUserRepository::new(conn.clone())));
+    let subscription_repository =
+        Arc::new(RwLock::new(SeaormSubscriptionRepository::new(conn.clone())));
     let location_repository = Arc::new(RwLock::new(SeaormLocationRepository::new(conn.clone())));
     let organizer_repository = Arc::new(RwLock::new(SeaormOrganizerRepository::new(conn.clone())));
     let category_repository = Arc::new(RwLock::new(SeaormCategoryRepository::new(conn.clone())));
     debug!("connected to db!");
+
     let sampler = Arc::new(Sampler::new(10));
     tokio::spawn(metrics::monitor_load(sampler.clone()));
-    let telegram_service = TelegramOTPService::new(tg_bot_token);
+
+    let telegram_service = TelegramOTPService::new(tg_bot_token, tg_server).await;
     let telegram_service_for_bot = telegram_service.clone();
-    // telegram_service_for_bot.start_bot_listener().await;
+    tokio::spawn(async move {
+        telegram_service_for_bot.start_bot_listener().await;
+    });
+
     let auth_service: AuthService = AuthService::new(JWTService::new().unwrap(), telegram_service);
     let state = AppState {
         sampler,
         config: config.clone(),
         event_repository,
         user_repository,
+        subscription_repository,
         location_repository,
         organizer_repository,
         category_repository,
         auth_service: Arc::new(auth_service),
     };
+
     tokio::spawn(async move {
         if let Err(e) = config::watch_config(config.clone(), &reload_handle, config_path).await {
             warn!("Config watcher failed: {}", e);
         }
     });
+
     let trace_layer = TraceLayer::new_for_http()
         .make_span_with(|req: &Request| {
             let request_id = req.extensions().get::<Uuid>().unwrap();
@@ -279,6 +243,35 @@ async fn main() {
                 auth_middleware,
             )),
         )
+        // ###---USERS' SUBSCRIPTIONS---###
+        .route(
+            "/api/v1/users/{user_id}/subscriptions",
+            post(create_subscription).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        .route(
+            "/api/v1/users/{user_id}/subscriptions",
+            get(search_subscriptions).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
+        // .route(
+        //     "/api/v1/users/{user_id}/subscriptions/{sub_id}",
+        //     get(find_subscription).layer(middleware::from_fn_with_state(
+        //         state.clone(),
+        //         auth_middleware,
+        //     )),
+        // )
+        .route(
+            "/api/v1/users/{user_id}/subscriptions/{sub_id}",
+            delete(delete_subscription).layer(middleware::from_fn_with_state(
+                state.clone(),
+                auth_middleware,
+            )),
+        )
         // ###---ORGANIZERS---###
         .route(
             "/api/v1/organizers",
@@ -287,7 +280,7 @@ async fn main() {
                 auth_middleware,
             )),
         )
-        .route("/api/v1/organizers", get(get_organizers))
+        .route("/api/v1/organizers/search", post(search_organizers))
         .route(
             "/api/v1/organizers/{organizer_id}",
             get(find_organizer_by_id),
@@ -300,7 +293,7 @@ async fn main() {
                 auth_middleware,
             )),
         )
-        .route("/api/v1/locations", get(get_locations))
+        .route("/api/v1/locations/search", post(search_locations))
         .route("/api/v1/locations/{location_id}", get(find_location_by_id))
         // ###---EVENTS---###
         .route(

@@ -29,16 +29,16 @@ use std::collections::HashSet;
 use std::error::Error;
 
 mod specification {
-    use domain::entities::event::{Event, EventFilter};
+    use domain::entities::event::{Event, EventFilterSanitized};
     pub type SpecEvent = Event<i32>;
-    pub type SpecEventFilter = EventFilter<i32>;
+    pub type SpecEventFilterSanitized = EventFilterSanitized<i32>;
     use domain::dto::commands::event::EventCreationData;
     pub type SpecEventCreationData = EventCreationData<i32>;
 }
 
 use specification::SpecEvent as Event;
 use specification::SpecEventCreationData as EventCreationData;
-use specification::SpecEventFilter as EventFilter;
+use specification::SpecEventFilterSanitized as EventFilterSanitized;
 
 #[derive(Debug, Clone)]
 pub struct SeaormEventRepository {
@@ -344,7 +344,7 @@ impl EventRepository<i32> for SeaormEventRepository {
 
     async fn search_events<'a>(
         &self,
-        filter: &'a EventFilter,
+        filter: &'a EventFilterSanitized,
     ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
         let search_path = get_search_path(&self.db).await.unwrap();
         println!("search_path: {}", search_path);
@@ -370,20 +370,19 @@ impl EventRepository<i32> for SeaormEventRepository {
             condition = condition
                 .add(events::Column::LocationId.eq(*location_filter.target_location_id.inner()));
         }
-        let target_coordinates = &filter.coordinate_filter.target_coordinates;
-        if let Some(max_distance_km) = filter.coordinate_filter.distance_km {
-            let raw_sql = format!(
-                "ST_DWithin(location::geography, ST_MakePoint({}, {})::geography, {})",
-                target_coordinates.get_longitude().0,
-                target_coordinates.get_latitude().0,
-                max_distance_km * 1000.0
-            );
-            condition = condition.add(Expr::cust(raw_sql));
-        }
+        let target_coordinates = filter.coordinate_filter.get_target_coordinates();
+        let max_distance_km = filter.coordinate_filter.get_distance_km();
+        let raw_sql = format!(
+            "ST_DWithin(location::geography, ST_MakePoint({}, {})::geography, {})",
+            target_coordinates.get_longitude().0,
+            target_coordinates.get_latitude().0,
+            max_distance_km * 1000.0
+        );
+        condition = condition.add(Expr::cust(raw_sql));
 
         let db_events: Vec<events::Model>;
-        let offset: u64 = (filter.page_number * filter.page_size) as u64;
-        let limit: u64 = filter.page_size as u64;
+        let offset = filter.pagination.get_offset();
+        let limit = filter.pagination.get_page_size();
         if let Some(category_filter) = &filter.category_filter {
             db_events = Events::find()
                 .offset(offset)
@@ -503,6 +502,15 @@ impl EventRepository<i32> for SeaormEventRepository {
         // Ok(EventID::new(updated_event.id))
         self.db.query_one(stmt).await?;
         Ok(id)
+    }
+
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        let count = Events::find().count(&self.db).await?;
+        let max_page = count / page_size;
+        Ok(max_page)
     }
 }
 

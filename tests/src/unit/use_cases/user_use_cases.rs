@@ -248,13 +248,19 @@ mod unit_tests {
             .once()
             .return_once(|id| Ok(Some(UserMother::entity(*id.inner()))));
         let find_user_use_case = FindUserUseCase::new(&repo, &logger);
-        let user_id = UserID::new(1);
-        let expected_user = UserMother::<i32>::entity(*user_id.inner());
+        let user = UserMother::entity(1);
+        let expected_user = user.clone();
 
-        let new_user =
-            block_on(find_user_use_case.execute(request_id, (UserRole::Moderator, user_id)))
-                .expect("Should succeed")
-                .expect("Should succeed");
+        let new_user = block_on(find_user_use_case.execute(
+            request_id,
+            (
+                user.get_id().to_owned(),
+                user.get_role(),
+                user.get_id().to_owned(),
+            ),
+        ))
+        .expect("Should succeed")
+        .expect("Should succeed");
 
         assert!(new_user.eq(&expected_user));
     }
@@ -264,11 +270,17 @@ mod unit_tests {
         let (request_id, logger, mut repo) = common_params();
         repo.expect_find_by_id().once().return_once(|_id| Ok(None));
         let find_user_use_case = FindUserUseCase::new(&repo, &logger);
-        let user_id = UserID::new(1);
+        let user = UserMother::entity(1);
 
-        let found =
-            block_on(find_user_use_case.execute(request_id, (UserRole::Moderator, user_id)))
-                .expect("Should succeed");
+        let found = block_on(find_user_use_case.execute(
+            request_id,
+            (
+                user.get_id().to_owned(),
+                user.get_role(),
+                user.get_id().to_owned(),
+            ),
+        ))
+        .expect("Should succeed");
 
         assert_eq!(found.is_none(), true);
     }

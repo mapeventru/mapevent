@@ -2,6 +2,7 @@ use crate::dto::commands::organizer::OrganizerCreationData;
 use crate::entities::email::Email;
 use crate::entities::identifiers::{Identifier, OrganizerID};
 use crate::entities::organizer::{Organizer, OrganizerName};
+use crate::entities::pagination::PaginationRequestSanitized;
 use crate::entities::phone::Phone;
 use crate::entities::tg_account::TgAccount;
 
@@ -52,7 +53,10 @@ where
     async fn search(
         &self,
         name: &str,
-        page_number: usize,
-        page_size: usize,
+        pagination: PaginationRequestSanitized,
     ) -> Result<Vec<Organizer<ID>>, Box<dyn Error + Send + Sync>>;
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>>;
 }

@@ -7,7 +7,7 @@ mod integration_tests {
     use application::use_cases::subscription::create_subscription_use_case::CreateSubscriptionUseCase;
     use application::use_cases::subscription::find_subscriptions_use_case::FindSubscriptionUseCase;
     use application::use_cases::subscription::remove_subscription_use_case::RemoveSubscriptionUseCase;
-    use domain::entities::identifiers::SubscriptionID;
+    use domain::entities::identifiers::{SubscriptionID, UserID};
     use domain::repositories::subscription_repository::SubscriptionRepository;
     use domain::repositories::user_repository::UserRepository;
     use infrastructure::logging::mock_logger::MockLogger;
@@ -50,10 +50,14 @@ mod integration_tests {
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
             );
+        let user_id = UserID::<i32>::new(1);
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
         let new_subscription_id = create_subscription_use_case
-            .execute(request_id, subscription_creation_request)
+            .execute(
+                request_id,
+                (subscription_creation_request, user_id.clone(), user_id),
+            )
             .await
             .expect("Should succeed");
 
@@ -65,6 +69,7 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -73,7 +78,10 @@ mod integration_tests {
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
         let result = create_subscription_use_case
-            .execute(request_id, subscription_creation_request)
+            .execute(
+                request_id,
+                (subscription_creation_request, user_id.clone(), user_id),
+            )
             .await;
 
         assert!(result.is_err());
@@ -84,6 +92,7 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -92,7 +101,10 @@ mod integration_tests {
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
         let result = create_subscription_use_case
-            .execute(request_id, subscription_creation_request)
+            .execute(
+                request_id,
+                (subscription_creation_request, user_id.clone(), user_id),
+            )
             .await;
 
         assert!(result.is_err());
@@ -103,6 +115,7 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -111,7 +124,10 @@ mod integration_tests {
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
         let result = create_subscription_use_case
-            .execute(request_id, subscription_creation_request)
+            .execute(
+                request_id,
+                (subscription_creation_request, user_id.clone(), user_id),
+            )
             .await;
 
         assert!(result.is_err());
@@ -122,6 +138,7 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user_id = UserID::<i32>::new(1);
         let mut subscription_creation_request =
             SubscriptionMother::event_category_subscription_creation_request(
                 *subscription_id.inner(),
@@ -130,7 +147,10 @@ mod integration_tests {
         let create_subscription_use_case = CreateSubscriptionUseCase::new(&repo, &logger);
 
         let result = create_subscription_use_case
-            .execute(request_id, subscription_creation_request)
+            .execute(
+                request_id,
+                (subscription_creation_request, user_id.clone(), user_id),
+            )
             .await;
 
         assert!(result.is_err());
@@ -141,11 +161,20 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db_with_subscription(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user = UserMother::entity(1);
         let expected_subscription = SubscriptionMother::event_category_subscription(1);
         let find_subscription_use_case = FindSubscriptionUseCase::new(&repo, &logger);
 
         let new_subscription = find_subscription_use_case
-            .execute(request_id, subscription_id)
+            .execute(
+                request_id,
+                (
+                    subscription_id,
+                    user.get_role(),
+                    user.get_id().to_owned(),
+                    user.get_id().to_owned(),
+                ),
+            )
             .await
             .expect("Should succeed")
             .expect("Should succeed");
@@ -158,10 +187,19 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user = UserMother::entity(1);
         let find_subscription_use_case = FindSubscriptionUseCase::new(&repo, &logger);
 
         let new_subscription = find_subscription_use_case
-            .execute(request_id, subscription_id)
+            .execute(
+                request_id,
+                (
+                    subscription_id,
+                    user.get_role(),
+                    user.get_id().to_owned(),
+                    user.get_id().to_owned(),
+                ),
+            )
             .await
             .expect("Should succeed");
 
@@ -173,10 +211,19 @@ mod integration_tests {
         let (request_id, logger, repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let subscription_id = SubscriptionID::new(1);
+        let user = UserMother::entity(1);
         let remove_use_case = RemoveSubscriptionUseCase::new(&repo, &logger);
 
         let removed_id = remove_use_case
-            .execute(request_id, subscription_id.clone())
+            .execute(
+                request_id,
+                (
+                    subscription_id.clone(),
+                    user.get_role(),
+                    user.get_id().to_owned(),
+                    user.get_id().to_owned(),
+                ),
+            )
             .await
             .expect("Should succeed");
 

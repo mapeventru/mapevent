@@ -13,6 +13,7 @@ mod integration_tests {
     use domain::entities::coordinates::{Coordinates, Latitude, Longitude};
     use domain::entities::event::{CategoryFilter, CoordinateFilter, EventFilter, EventStatus};
     use domain::entities::identifiers::CategoryID;
+    use domain::entities::pagination::PaginationRequest;
     use domain::entities::user::UserRole;
     use domain::repositories::event_repository::EventRepository;
     use domain::repositories::location_repository::LocationRepository;
@@ -117,7 +118,7 @@ mod integration_tests {
         let (request_id, logger, event_repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let mut event_creation_request = EventMother::event_creation_request(1);
-        event_creation_request.latitude = "-91".to_owned();
+        event_creation_request.latitude = -91.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -134,7 +135,7 @@ mod integration_tests {
         let (request_id, logger, event_repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let mut event_creation_request = EventMother::event_creation_request(1);
-        event_creation_request.latitude = "91".to_owned();
+        event_creation_request.latitude = 91.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -151,7 +152,7 @@ mod integration_tests {
         let (request_id, logger, event_repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let mut event_creation_request = EventMother::event_creation_request(1);
-        event_creation_request.longitude = "-181".to_owned();
+        event_creation_request.longitude = -181.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -168,7 +169,7 @@ mod integration_tests {
         let (request_id, logger, event_repo, ctx) = common_params().await;
         fill_db(&ctx.conn).await;
         let mut event_creation_request = EventMother::event_creation_request(1);
-        event_creation_request.longitude = "181".to_owned();
+        event_creation_request.longitude = 181.0;
         let create_event_use_case = CreateEventUseCase::new(&event_repo, &logger);
         let mut ad_agent = UserMother::entity(1.into());
         ad_agent.set_role(UserRole::AdAgent);
@@ -240,13 +241,15 @@ mod integration_tests {
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            page_number: 0,
-            page_size: 10,
+            pagination: PaginationRequest {
+                page_size: 10,
+                current_page: 0,
+            },
         };
         let search_event_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
         let found = search_event_use_case
-            .execute(request_id, (50.0, 100, filter))
+            .execute(request_id, (filter, 50.0, 100))
             .await
             .expect("Should succeed");
 
@@ -306,16 +309,18 @@ mod integration_tests {
             category_filter: Some(CategoryFilter { category_ids }),
             coordinate_filter,
             location_filter: None,
-            page_number: 0,
-            page_size: 10,
+            pagination: PaginationRequest {
+                page_size: 10,
+                current_page: 0,
+            },
         };
         let search_event_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let found = search_event_use_case
-            .execute(request_id, (50.0, 100, filter))
+        let events = search_event_use_case
+            .execute(request_id, (filter, 50.0, 100))
             .await
             .expect("Should succeed");
 
-        assert_eq!(found.is_empty(), true);
+        assert_eq!(events.is_empty(), true);
     }
 }

@@ -1,5 +1,5 @@
 use crate::dto::commands::event::EventCreationData;
-use crate::entities::event::{Event, EventFilter};
+use crate::entities::event::{Event, EventFilterSanitized};
 use crate::entities::identifiers::{EventID, Identifier, LocationID, OrganizerID};
 
 use async_trait::async_trait;
@@ -37,8 +37,7 @@ where
     ) -> Result<Vec<Event<ID>>, Box<dyn Error + Send + Sync>>;
     async fn search_events<'a>(
         &self,
-        // max_radius_km: f64,
-        filter: &'a EventFilter<ID>,
+        filter: &'a EventFilterSanitized<ID>,
     ) -> Result<Vec<Event<ID>>, Box<dyn Error + Send + Sync>>;
     async fn withdraw_event(
         &self,
@@ -48,4 +47,8 @@ where
         &self,
         id: EventID<ID>,
     ) -> Result<EventID<ID>, Box<dyn Error + Send + Sync>>;
+    async fn get_last_page_number(
+        &self,
+        page_size: u64,
+    ) -> Result<u64, Box<dyn Error + Send + Sync>>;
 }
