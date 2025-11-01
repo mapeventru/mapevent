@@ -13,7 +13,7 @@ stages:
       - cargo/registry/index/
       - cargo/registry/cache/
       - target/
-    policy: pull
+    policy: pull-push
 
 # fmt_format_job:
 #   stage: fmt
