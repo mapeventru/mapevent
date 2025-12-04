@@ -8,7 +8,7 @@ pub async fn get_sea_orm_connection(
     let mut retries = 5;
     while retries > 0 {
         let mut opt = ConnectOptions::new(connection_string.to_owned());
-        opt.max_connections(100)
+        opt.max_connections(95)
             .min_connections(10)
             .connect_timeout(Duration::from_secs(5))
             .acquire_timeout(std::time::Duration::from_secs(10))

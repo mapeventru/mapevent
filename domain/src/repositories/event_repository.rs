@@ -1,6 +1,6 @@
 use crate::dto::commands::event::EventCreationData;
 use crate::entities::event::{Event, EventFilterSanitized};
-use crate::entities::identifiers::{EventID, Identifier, LocationID, OrganizerID};
+use crate::entities::identifiers::{EventID, Identifier, LocationID, OrganizerID, UserID};
 
 use async_trait::async_trait;
 use mockall::automock;
@@ -21,6 +21,7 @@ where
     async fn create(
         &self,
         entity_creation_data: EventCreationData<ID>,
+        user_id: UserID<ID>,
     ) -> Result<EventID<ID>, Box<dyn Error + Send + Sync>>;
     async fn update<'a>(
         &self,
@@ -38,7 +39,7 @@ where
     async fn search_events<'a>(
         &self,
         filter: &'a EventFilterSanitized<ID>,
-    ) -> Result<Vec<Event<ID>>, Box<dyn Error + Send + Sync>>;
+    ) -> Result<(Vec<Event<ID>>, u64), Box<dyn Error + Send + Sync>>;
     async fn withdraw_event(
         &self,
         id: EventID<ID>,

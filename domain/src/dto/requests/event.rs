@@ -1,10 +1,10 @@
 use serde::Deserialize;
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Debug)]
 pub struct EventCreationRequest {
     pub title: String,
     pub description: String,
-    pub user_id: String,
+    // pub user_id: String,
     pub location_id: String,
     pub organizer_id: String,
     pub category_ids: Vec<String>,
@@ -20,7 +20,7 @@ pub struct EventEditRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub status: Option<String>,
-    pub user_id: Option<String>,
+    // pub user_id: Option<String>,
     pub location_id: Option<String>,
     pub organizer_id: Option<String>,
     pub category_ids: Option<Vec<String>>,
@@ -36,7 +36,7 @@ impl EventCreationRequest {
     pub fn new(
         title: String,
         description: String,
-        user_id: String,
+        // user_id: String,
         location_id: String,
         organizer_id: String,
         category_ids: Vec<String>,
@@ -49,7 +49,7 @@ impl EventCreationRequest {
         Self {
             title,
             description,
-            user_id,
+            // user_id,
             location_id,
             organizer_id,
             category_ids,

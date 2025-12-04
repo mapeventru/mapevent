@@ -6,6 +6,8 @@ use crate::repositories::seaorm::entity::events::ActiveModel as EventActiveModel
 use crate::repositories::seaorm::entity::events::Entity as Events;
 use crate::repositories::seaorm::entity::locations;
 use async_trait::async_trait;
+use chrono::DateTime;
+// use chrono::DateTime;
 use chrono::Utc;
 use domain::entities::coordinates::Coordinates;
 use domain::entities::coordinates::Latitude;
@@ -19,6 +21,9 @@ use log::trace;
 use sea_orm::prelude::*;
 use sea_orm::ActiveValue::Set;
 use sea_orm::DbBackend;
+use sea_orm::FromQueryResult;
+use sea_orm::JoinType;
+// use sea_orm::FromQueryResult;
 use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
 use sea_orm::Statement;
@@ -103,7 +108,7 @@ impl EventRepository<i32> for SeaormEventRepository {
             let data = EventCreationData::new(
                 db_event.title,
                 db_event.description,
-                UserID::<i32>::new(db_event.user_id),
+                // UserID::<i32>::new(db_event.user_id),
                 LocationID::<i32>::new(db_event.location_id),
                 OrganizerID::<i32>::new(db_event.organizer_id),
                 category_ids,
@@ -112,7 +117,11 @@ impl EventRepository<i32> for SeaormEventRepository {
                 db_event.end_datetime.to_utc(),
                 db_event.image_path,
             )?;
-            let mut event = Event::new(EventID::<i32>::new(db_event.id), data);
+            let mut event = Event::new(
+                EventID::<i32>::new(db_event.id),
+                data,
+                UserID::<i32>::new(db_event.user_id),
+            );
             event.set_status(EventStatus::from_int(db_event.status_id)?);
             return Ok(Some(event));
         }
@@ -140,7 +149,7 @@ impl EventRepository<i32> for SeaormEventRepository {
             let data = EventCreationData::new(
                 db_event.title,
                 db_event.description,
-                UserID::<i32>::new(db_event.user_id),
+                // UserID::<i32>::new(db_event.user_id),
                 LocationID::<i32>::new(db_event.location_id),
                 OrganizerID::<i32>::new(db_event.organizer_id),
                 category_ids,
@@ -149,7 +158,11 @@ impl EventRepository<i32> for SeaormEventRepository {
                 db_event.end_datetime.to_utc(),
                 db_event.image_path,
             )?;
-            let event = Event::new(EventID::<i32>::new(db_event.id), data);
+            let event = Event::new(
+                EventID::<i32>::new(db_event.id),
+                data,
+                UserID::<i32>::new(db_event.user_id),
+            );
             events.push(event);
         }
         return Ok(events);
@@ -158,6 +171,7 @@ impl EventRepository<i32> for SeaormEventRepository {
     async fn create(
         &self,
         event_creation_data: EventCreationData,
+        user_id: UserID<i32>,
     ) -> Result<EventID<i32>, Box<dyn Error + Send + Sync>> {
         let stmt = Statement::from_sql_and_values(
             DbBackend::Postgres,
@@ -169,7 +183,7 @@ impl EventRepository<i32> for SeaormEventRepository {
             vec![
                 (*event_creation_data.location_id.inner()).into(),
                 (*event_creation_data.organizer_id.inner()).into(),
-                (*event_creation_data.user_id.inner()).into(),
+                (*user_id.inner()).into(),
                 event_creation_data.status.to_int().into(),
                 event_creation_data.coordinates.get_latitude().0.into(),
                 event_creation_data.coordinates.get_longitude().0.into(),
@@ -287,7 +301,7 @@ impl EventRepository<i32> for SeaormEventRepository {
             let data = EventCreationData::new(
                 db_event.title,
                 db_event.description,
-                UserID::<i32>::new(db_event.user_id),
+                // UserID::<i32>::new(db_event.user_id),
                 LocationID::<i32>::new(db_event.location_id),
                 OrganizerID::<i32>::new(db_event.organizer_id),
                 category_ids,
@@ -296,7 +310,11 @@ impl EventRepository<i32> for SeaormEventRepository {
                 db_event.end_datetime.to_utc(),
                 db_event.image_path,
             )?;
-            let event = Event::new(EventID::<i32>::new(db_event.id), data);
+            let event = Event::new(
+                EventID::<i32>::new(db_event.id),
+                data,
+                UserID::<i32>::new(db_event.user_id),
+            );
             events.push(event);
         }
         return Ok(events);
@@ -327,7 +345,6 @@ impl EventRepository<i32> for SeaormEventRepository {
             let data = EventCreationData::new(
                 db_event.title,
                 db_event.description,
-                UserID::<i32>::new(db_event.user_id),
                 LocationID::<i32>::new(db_event.location_id),
                 OrganizerID::<i32>::new(db_event.organizer_id),
                 category_ids,
@@ -336,7 +353,11 @@ impl EventRepository<i32> for SeaormEventRepository {
                 db_event.end_datetime.to_utc(),
                 db_event.image_path,
             )?;
-            let event = Event::new(EventID::<i32>::new(db_event.id), data);
+            let event = Event::new(
+                EventID::<i32>::new(db_event.id),
+                data,
+                UserID::<i32>::new(db_event.user_id),
+            );
             events.push(event);
         }
         return Ok(events);
@@ -345,9 +366,9 @@ impl EventRepository<i32> for SeaormEventRepository {
     async fn search_events<'a>(
         &self,
         filter: &'a EventFilterSanitized,
-    ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
-        let search_path = get_search_path(&self.db).await.unwrap();
-        println!("search_path: {}", search_path);
+    ) -> Result<(Vec<Event>, u64), Box<dyn Error + Send + Sync>> {
+        // let search_path = get_search_path(&self.db).await.unwrap();
+        // println!("search_path: {}", search_path);
         let mut condition = Condition::all();
         condition = condition.add(events::Column::StatusId.eq(1));
         if let Some(datetime_filter) = &filter.datetime_filter {
@@ -380,53 +401,198 @@ impl EventRepository<i32> for SeaormEventRepository {
         );
         condition = condition.add(Expr::cust(raw_sql));
 
-        let db_events: Vec<events::Model>;
+        #[derive(Debug, FromQueryResult)]
+        struct EventWithCount {
+            #[sea_orm(from_col = "id")]
+            id: i32,
+            #[sea_orm(from_col = "title")]
+            title: String,
+            #[sea_orm(from_col = "description")]
+            description: String,
+            #[sea_orm(from_col = "user_id")]
+            user_id: i32,
+            #[sea_orm(from_col = "location_id")]
+            location_id: i32,
+            #[sea_orm(from_col = "organizer_id")]
+            organizer_id: i32,
+            #[sea_orm(from_col = "latitude")]
+            latitude: f64,
+            #[sea_orm(from_col = "longitude")]
+            longitude: f64,
+            #[sea_orm(from_col = "start_datetime")]
+            start_datetime: DateTime<Utc>,
+            #[sea_orm(from_col = "end_datetime")]
+            end_datetime: DateTime<Utc>,
+            #[sea_orm(from_col = "image_path")]
+            image_path: String,
+            #[sea_orm(from_col = "total_count")]
+            total_count: i64,
+        }
+
+        // let db_events_with_count: Vec<EventWithCount>;
+        // let db_events: Vec<events::Model>;
+        let last_page_number;
         let offset = filter.pagination.get_offset();
         let limit = filter.pagination.get_page_size();
+
+        let mut query = Events::find()
+            .column_as(Expr::cust("location::text"), "location")
+            .column_as(Expr::cust("COUNT(*) OVER()"), "total_count")
+            .filter(condition)
+            .join(JoinType::InnerJoin, locations::Relation::Events.def().rev())
+            .offset(offset)
+            .limit(limit);
         if let Some(category_filter) = &filter.category_filter {
-            db_events = Events::find()
-                .offset(offset)
-                .limit(limit)
-                .column_as(Expr::cust("location::text"), "location")
-                .join(
-                    sea_orm::JoinType::InnerJoin,
-                    locations::Relation::Events.def().rev(),
-                )
+            query = query
                 .join(
                     sea_orm::JoinType::InnerJoin,
                     event_categories::Relation::Events.def().rev(),
                 )
-                .filter(condition)
                 .group_by(events::Column::Id)
                 .having(
                     event_categories::Column::CategoryId
                         .count()
                         .eq(category_filter.category_ids.len() as i32),
-                )
-                .all(&self.db)
-                .await?;
+                );
+        }
+
+        // let mut query = Events::find()
+        //     .column_as(Expr::cust("COUNT(*) OVER()"), "total_count")
+        //     .join(JoinType::InnerJoin, locations::Relation::Events.def().rev())
+        //     .filter(condition)
+        //     .offset(offset)
+        //     .limit(limit);
+        // let order_expr = Expr::cust(format!(
+        //     "ST_Distance(location::geography, ST_MakePoint({}, {})::geography)",
+        //     target_coordinates.get_longitude().0,
+        //     target_coordinates.get_latitude().0
+        // ));
+        query = query.order_by_asc(Expr::cust(format!(
+            // "ST_Distance(location, ST_GeomFromText('POINT({} {})', 4326))",
+            "ST_Distance(location::geography, ST_MakePoint({}, {})::geography)",
+            target_coordinates.get_longitude().0,
+            target_coordinates.get_latitude().0,
+        )));
+
+        let db_events_with_count: Vec<EventWithCount> =
+            query.into_model::<EventWithCount>().all(&self.db).await?;
+
+        // if let Some(category_filter) = &filter.category_filter {
+        //     db_events_with_count = Events::find()
+        //         .column_as(Expr::cust("location::text"), "location")
+        //         .column_as(Expr::cust("COUNT(*) OVER()"), "total_count")
+        //         .offset(offset)
+        //         .limit(limit)
+        //         .join(
+        //             sea_orm::JoinType::InnerJoin,
+        //             locations::Relation::Events.def().rev(),
+        //         )
+        //         .join(
+        //             sea_orm::JoinType::InnerJoin,
+        //             event_categories::Relation::Events.def().rev(),
+        //         )
+        //         .filter(condition)
+        //         .group_by(events::Column::Id)
+        //         .having(
+        //             event_categories::Column::CategoryId
+        //                 .count()
+        //                 .eq(category_filter.category_ids.len() as i32),
+        //         )
+        //         .all(&self.db)
+        //         .await?;
+        // } else {
+        //     db_events_with_count = Events::find()
+        //         .column_as(Expr::cust("location::text"), "location")
+        //         .column_as(Expr::cust("COUNT(*) OVER()"), "total_count")
+        //         .join(
+        //             sea_orm::JoinType::InnerJoin,
+        //             locations::Relation::Events.def().rev(),
+        //         )
+        //         .filter(condition)
+        //         .offset(offset)
+        //         .limit(limit)
+        //         .order_by_asc(Expr::cust(format!(
+        //             // "ST_Distance(location, ST_GeomFromText('POINT({} {})', 4326))",
+        //             "ST_Distance(location::geography, ST_MakePoint({}, {})::geography)",
+        //             target_coordinates.get_longitude().0,
+        //             target_coordinates.get_latitude().0,
+        //         )))
+        //         .all(&self.db)
+        //         .await?;
+        // }
+
+        // condition.build(DbBackend::Postgres).to_string();
+        // if let Some(category_filter) = &filter.category_filter {
+        //     let stmt = Statement::from_sql_and_values(
+        //         DbBackend::Postgres,
+        //         r#"
+        //         SELECT
+        //             e.*,
+        //             COUNT(*) OVER() as total_count
+        //         FROM events e
+        //         INNER JOIN locations l ON e.location_id = l.id
+        //         INNER JOIN event_categories ec ON e.id = ec.event_id
+        //         WHERE $1
+        //         GROUP BY e.id
+        //         HAVING COUNT(ec.category_id) = $2
+        //         ORDER BY ST_Distance(e.location::geography, ST_MakePoint($3, $4)::geography)
+        //         LIMIT $5 OFFSET $6
+        //         "#,
+        //         vec![
+        //             condition.to_owned().into(),
+        //             (category_filter.category_ids.len() as i32).into(),
+        //             target_coordinates.get_longitude().0.into(),
+        //             target_coordinates.get_latitude().0.into(),
+        //             limit.into(),
+        //             offset.into(),
+        //         ],
+        //     );
+
+        //     db_events_with_count = EventWithCount::find_by_statement(stmt)
+        //         .all(&self.db)
+        //         .await?;
+        // } else {
+        //     let stmt = Statement::from_sql_and_values(
+        //         DbBackend::Postgres,
+        //         r#"
+        //         SELECT
+        //             e.*,
+        //             COUNT(*) OVER() as total_count
+        //         FROM events e
+        //         INNER JOIN locations l ON e.location_id = l.id
+        //         WHERE $1
+        //         ORDER BY ST_Distance(e.location::geography, ST_MakePoint($2, $3)::geography)
+        //         LIMIT $4 OFFSET $5
+        //         "#,
+        //         vec![
+        //             // condition.into(),
+        //             condition.build(DbBackend::Postgres).to_string(),
+        //             target_coordinates.get_longitude().0.into(),
+        //             target_coordinates.get_latitude().0.into(),
+        //             limit.into(),
+        //             offset.into(),
+        //         ],
+        //     );
+
+        //     db_events_with_count = EventWithCount::find_by_statement(stmt)
+        //         .all(&self.db)
+        //         .await?;
+        // }
+
+        // Calculate last page number
+        if db_events_with_count.is_empty() {
+            last_page_number = 0;
         } else {
-            db_events = Events::find()
-                .column_as(Expr::cust("location::text"), "location")
-                .join(
-                    sea_orm::JoinType::InnerJoin,
-                    locations::Relation::Events.def().rev(),
-                )
-                .filter(condition)
-                .offset(offset)
-                .limit(limit)
-                .order_by_asc(Expr::cust(format!(
-                    // "ST_Distance(location, ST_GeomFromText('POINT({} {})', 4326))",
-                    "ST_Distance(location::geography, ST_MakePoint({}, {})::geography)",
-                    target_coordinates.get_longitude().0,
-                    target_coordinates.get_latitude().0,
-                )))
-                .all(&self.db)
-                .await?;
+            let total_count = db_events_with_count[0].total_count as u64;
+            last_page_number = if total_count == 0 {
+                0
+            } else {
+                (total_count as f64 / limit as f64).ceil() as u64
+            };
         }
 
         let mut events = vec![];
-        for db_event in db_events {
+        for db_event in db_events_with_count {
             let categories = EventCategories::find()
                 .filter(Condition::all().add(event_categories::Column::EventId.eq(db_event.id)))
                 .all(&self.db)
@@ -441,7 +607,7 @@ impl EventRepository<i32> for SeaormEventRepository {
             let data = EventCreationData::new(
                 db_event.title,
                 db_event.description,
-                UserID::<i32>::new(db_event.user_id),
+                // UserID::<i32>::new(db_event.user_id),
                 LocationID::<i32>::new(db_event.location_id),
                 OrganizerID::<i32>::new(db_event.organizer_id),
                 category_ids,
@@ -450,10 +616,14 @@ impl EventRepository<i32> for SeaormEventRepository {
                 db_event.end_datetime.to_utc(),
                 db_event.image_path,
             )?;
-            let event = Event::new(EventID::<i32>::new(db_event.id), data);
+            let event = Event::new(
+                EventID::<i32>::new(db_event.id),
+                data,
+                UserID::<i32>::new(db_event.user_id),
+            );
             events.push(event);
         }
-        Ok(events)
+        Ok((events, last_page_number))
     }
 
     async fn withdraw_event(

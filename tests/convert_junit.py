@@ -8,7 +8,7 @@ from collections import defaultdict
 
 def use_case_converter(testsuite_groups, match, testcase):
     _, class_name, rest_of_name = match.groups()
-    class_name =  f"unit.{class_name}"
+    class_name = f"unit.{class_name}"
     new_test_name = rest_of_name
     new_testcase = ET.Element("testcase")
     new_testcase.set("name", new_test_name)
@@ -23,7 +23,7 @@ def use_case_converter(testsuite_groups, match, testcase):
 
 def integration_test_converter(testsuite_groups, match, testcase):
     """Converter for integration tests"""
-    test_type="integration"
+    test_type = "integration"
     _, test_module, test_name = match.groups()
     class_name = f"{test_type}.{test_module}"
     
@@ -41,14 +41,51 @@ def integration_test_converter(testsuite_groups, match, testcase):
     testsuite_groups[class_name].append(new_testcase)
 
 
-def e2e_test_converter(testsuite_groups, match, testcase):
-    """Converter for end-to-end tests"""
-    test_feature, test_name = match.groups()
-    test_type="e2e"
-    class_name = f"{test_type}.{test_feature}"
+def e2e_feature_converter(testsuite_groups, match, testcase):
+    """Converter for E2E feature tests from cucumber output"""
+    feature_name = match.group(1).strip()
+    class_name = f"e2e.{feature_name.replace(' ', '_').lower()}"
+    
+    # Extract scenario name from the testcase name
+    original_name = testcase.get("name", "")
+    scenario_match = re.search(r'Scenario: ([^:]+)', original_name)
+    if scenario_match:
+        scenario_name = scenario_match.group(1).strip()
+    else:
+        # Fallback: use the original name
+        scenario_name = original_name
     
     new_testcase = ET.Element("testcase")
-    new_testcase.set("name", test_name)
+    new_testcase.set("name", scenario_name)
+    new_testcase.set("classname", class_name)
+    
+    # Copy all attributes except name
+    for attr_name, attr_value in testcase.attrib.items():
+        if attr_name not in ["name", "classname"]:
+            new_testcase.set(attr_name, attr_value)
+    
+    # Copy all children (system-out, failure, etc.)
+    for child in testcase:
+        new_testcase.append(child)
+    
+    testsuite_groups[class_name].append(new_testcase)
+
+
+def e2e_scenario_converter(testsuite_groups, match, testcase):
+    """Alternative converter for E2E scenario names"""
+    scenario_name = match.group(1).strip()
+    # Try to extract feature from classname or name
+    original_name = testcase.get("name", "")
+    feature_match = re.search(r'Feature: ([^:]+)', original_name)
+    if feature_match:
+        feature_name = feature_match.group(1).strip().replace(' ', '_').lower()
+        class_name = f"e2e.{feature_name}"
+    else:
+        # Use generic classname
+        class_name = "e2e tests"
+    
+    new_testcase = ET.Element("testcase")
+    new_testcase.set("name", scenario_name)
     new_testcase.set("classname", class_name)
     
     for attr_name, attr_value in testcase.attrib.items():
@@ -61,6 +98,37 @@ def e2e_test_converter(testsuite_groups, match, testcase):
     testsuite_groups[class_name].append(new_testcase)
 
 
+def e2e_fallback_converter(testsuite_groups, testcase):
+    """Fallback converter for E2E tests that don't match other patterns"""
+    original_name = testcase.get("name", "")
+    classname = testcase.get("classname", "")
+    
+    # try to determine if this is an E2E test
+    if "Feature:" in original_name or "Scenario:" in original_name:
+        feature_match = re.search(r'Feature: ([^:]+)', original_name)
+        if feature_match:
+            feature_name = feature_match.group(1).strip().replace(' ', '_').lower()
+            class_name = f"e2e.{feature_name}"
+        else:
+            class_name = "e2e.unknown_feature"
+        
+        new_testcase = ET.Element("testcase")
+        new_testcase.set("name", original_name)
+        new_testcase.set("classname", class_name)
+        
+        for attr_name, attr_value in testcase.attrib.items():
+            if attr_name not in ["name", "classname"]:
+                new_testcase.set(attr_name, attr_value)
+        
+        for child in testcase:
+            new_testcase.append(child)
+        
+        testsuite_groups[class_name].append(new_testcase)
+        return True
+    
+    return False
+
+
 def convert_junit_xml(input_file, output_file):
     matches_converters = [
         # Unit tests
@@ -70,14 +138,12 @@ def convert_junit_xml(input_file, output_file):
         
         # Integration tests
         (r'^([^:]+)::use_cases::(.+?)_use_cases::integration_tests::(.+)$', integration_test_converter),
-        # (r'^integration::([^:]+)::(.+)$', integration_test_converter),
-        # (r'^integration_tests::([^:]+)::(.+)$', integration_test_converter),
         
-        # E2E tests  
-        (r'^e2e::([^:]+)::e2e_tests::(.+)$', e2e_test_converter),
-        # (r'^e2e_tests::([^:]+)::(.+)$', e2e_test_converter),
+        # E2E tests - cucumber JUnit format patterns
+        (r'^Feature: ([^:]+):', e2e_feature_converter),
+        (r'Scenario: ([^:]+)', e2e_scenario_converter),
         
-        # Fallback pattern
+        # Fallback patterns
         (r'^([^:]+)::([^:]+)::(.+)$', use_case_converter),
     ]
     
@@ -107,14 +173,17 @@ def convert_junit_xml(input_file, output_file):
                 
                 for match_format, converter in matches_converters:
                     match = re.match(match_format, original_name)
-
                     if match:
                         converter(testsuite_groups, match, testcase)
                         converted = True
                         break
                 
                 if not converted:
-                    print("Not converted:", testcase)
+                    if e2e_fallback_converter(testsuite_groups, testcase):
+                        converted = True
+                
+                if not converted:
+                    print(f"Not converted: {original_name}")
                     class_name = testcase.get("classname", "Unknown")
                     new_testcase = ET.Element("testcase")
                     new_testcase.set("name", original_name)
@@ -126,6 +195,7 @@ def convert_junit_xml(input_file, output_file):
                         new_testcase.append(child)
                     testsuite_groups[class_name].append(new_testcase)
         
+        # sort and create testsuites
         testsuite_items = sorted(list(testsuite_groups.items()), key=lambda e: e[0])
         for class_name, testcases in testsuite_items:
             testsuite = ET.Element("testsuite")
@@ -158,8 +228,7 @@ def convert_junit_xml(input_file, output_file):
         new_root.set("skipped", str(total_skipped))
         new_root.set("disabled", str(total_disabled))
         
-        tree = ET.ElementTree(new_root)
-
+        # write resulting file
         from xml.dom import minidom
         xml_str = ET.tostring(new_root, encoding="utf-8")
         pretty_xml = minidom.parseString(xml_str).toprettyxml(indent="    ")

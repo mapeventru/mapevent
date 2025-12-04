@@ -5,7 +5,7 @@ use crate::{
     entities::{
         coordinates::{Coordinates, Latitude, Longitude},
         event::EventStatus,
-        identifiers::{CategoryID, Identifier, LocationID, OrganizerID, UserID},
+        identifiers::{CategoryID, Identifier, LocationID, OrganizerID}, //, UserID
     },
 };
 
@@ -20,7 +20,7 @@ pub struct EventCreationData<ID: Identifier> {
     pub title: String,
     pub description: String,
     pub status: EventStatus,
-    pub user_id: UserID<ID>,
+    // pub user_id: UserID<ID>,
     pub location_id: LocationID<ID>,
     pub organizer_id: OrganizerID<ID>,
     pub category_ids: HashSet<CategoryID<ID>>,
@@ -32,10 +32,10 @@ pub struct EventCreationData<ID: Identifier> {
 
 impl<ID: Identifier> EventCreationData<ID> {
     pub fn from_request(request: EventCreationRequest) -> Result<Self, ApiError> {
-        let user_id = UserID::from_str(&request.user_id).map_err(|e| {
-            let err_msg = format!("'{}'", e.message);
-            ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        })?;
+        // let user_id = UserID::from_str(&request.user_id).map_err(|e| {
+        //     let err_msg = format!("'{}'", e.message);
+        //     ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
+        // })?;
         let location_id = LocationID::from_str(&request.location_id).map_err(|e| {
             let err_msg = format!("'{}'", e.message);
             ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
@@ -89,7 +89,7 @@ impl<ID: Identifier> EventCreationData<ID> {
         Self::new(
             request.title,
             request.description,
-            user_id,
+            // user_id,
             location_id,
             organizer_id,
             category_ids,
@@ -104,7 +104,7 @@ impl<ID: Identifier> EventCreationData<ID> {
     pub fn new(
         title: String,
         description: String,
-        user_id: UserID<ID>,
+        // user_id: UserID<ID>,
         location_id: LocationID<ID>,
         organizer_id: OrganizerID<ID>,
         category_ids: HashSet<CategoryID<ID>>,
@@ -129,7 +129,7 @@ impl<ID: Identifier> EventCreationData<ID> {
             title,
             description,
             status: EventStatus::OnModeration,
-            user_id,
+            // user_id,
             location_id,
             organizer_id,
             category_ids,
@@ -153,14 +153,14 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
             None
         };
 
-        let user_id = if let Some(request_user_id) = &request.user_id {
-            Some(UserID::from_str(request_user_id).map_err(|e| {
-                let err_msg = format!("'{}'", e.message);
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?)
-        } else {
-            None
-        };
+        // let user_id = if let Some(request_user_id) = &request.user_id {
+        //     Some(UserID::from_str(request_user_id).map_err(|e| {
+        //         let err_msg = format!("'{}'", e.message);
+        //         ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
+        //     })?)
+        // } else {
+        //     None
+        // };
 
         let location_id = if let Some(request_location_id) = &request.location_id {
             Some(LocationID::from_str(request_location_id).map_err(|e| {
@@ -276,7 +276,7 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
             title: request.title,
             description: request.description,
             status,
-            user_id,
+            // user_id,
             location_id,
             organizer_id,
             category_ids,

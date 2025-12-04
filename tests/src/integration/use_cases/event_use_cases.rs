@@ -12,7 +12,7 @@ mod integration_tests {
     use application::use_cases::interfaces::AbstractUseCase;
     use domain::entities::coordinates::{Coordinates, Latitude, Longitude};
     use domain::entities::event::{CategoryFilter, CoordinateFilter, EventFilter, EventStatus};
-    use domain::entities::identifiers::CategoryID;
+    use domain::entities::identifiers::{CategoryID, UserID};
     use domain::entities::pagination::PaginationRequest;
     use domain::entities::user::UserRole;
     use domain::repositories::event_repository::EventRepository;
@@ -31,7 +31,7 @@ mod integration_tests {
 
     pub async fn common_params() -> (Uuid, MockLogger, SeaormEventRepository, TestContext) {
         let (request_id, logger) = use_case_mock_setup();
-        let ctx = TestContext::new().await;
+        let ctx = TestContext::new(".").await;
         let repo = SeaormEventRepository::new(ctx.conn.clone());
         (request_id, logger, repo, ctx)
     }
@@ -58,7 +58,11 @@ mod integration_tests {
         fill_db(conn).await;
         let event_repo = SeaormEventRepository::new(conn.clone());
         let event_creation_data = EventMother::event_creation_data(1);
-        event_repo.create(event_creation_data).await.unwrap();
+        let user_id = UserID::new(1);
+        event_repo
+            .create(event_creation_data, user_id)
+            .await
+            .unwrap();
         event_repo.publish_event(1.into()).await.unwrap();
     }
 
@@ -208,7 +212,8 @@ mod integration_tests {
     async fn test_event_find_success() {
         let (request_id, logger, event_repo, ctx) = common_params().await;
         fill_db_with_event(&ctx.conn).await;
-        let mut expected_event = EventMother::event(1);
+        let user_id = UserID::new(1);
+        let mut expected_event = EventMother::event(1, user_id);
         expected_event.set_status(EventStatus::Published);
         let find_event_use_case = FindEventUseCase::new(&event_repo, &logger);
 
@@ -227,7 +232,8 @@ mod integration_tests {
     async fn test_event_search_success() {
         let (request_id, logger, event_repo, ctx) = common_params().await;
         fill_db_with_event(&ctx.conn).await;
-        let expected_event = EventMother::event(1);
+        let user_id = UserID::new(1);
+        let expected_event = EventMother::event(1, user_id);
         let category_ids: HashSet<CategoryID<_>> = [CategoryID::new(2), CategoryID::new(1)].into();
         let coordinate_filter = CoordinateFilter {
             target_coordinates: Coordinates::new(
@@ -248,7 +254,7 @@ mod integration_tests {
         };
         let search_event_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let found = search_event_use_case
+        let search_results = search_event_use_case
             .execute(request_id, (filter, 50.0, 100))
             .await
             .expect("Should succeed");
@@ -259,8 +265,8 @@ mod integration_tests {
             .unwrap();
         println!("res: {:#?}", res);
 
-        assert_eq!(found.len(), 1);
-        let found_event = found.first().unwrap();
+        assert_eq!(search_results.events.len(), 1);
+        let found_event = search_results.events.first().unwrap();
         assert!(found_event.eq(&expected_event));
     }
 
@@ -316,11 +322,11 @@ mod integration_tests {
         };
         let search_event_use_case = SearchEventsUseCase::new(&event_repo, &logger);
 
-        let events = search_event_use_case
+        let search_results = search_event_use_case
             .execute(request_id, (filter, 50.0, 100))
             .await
             .expect("Should succeed");
 
-        assert_eq!(events.is_empty(), true);
+        assert_eq!(search_results.events.is_empty(), true);
     }
 }

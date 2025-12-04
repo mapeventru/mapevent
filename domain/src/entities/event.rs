@@ -169,13 +169,13 @@ impl<ID: Identifier> Event<ID> {
     //         image_path,
     //     })
     // }
-    pub fn new(id: EventID<ID>, data: EventCreationData<ID>) -> Self {
+    pub fn new(id: EventID<ID>, data: EventCreationData<ID>, user_id: UserID<ID>) -> Self {
         Self {
             id,
             title: data.title,
             description: data.description,
             status: EventStatus::OnModeration,
-            user_id: data.user_id,
+            user_id,
             location_id: data.location_id,
             organizer_id: data.organizer_id,
             category_ids: data.category_ids,

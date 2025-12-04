@@ -1,13 +1,13 @@
-use crate::auth::{LoginRequest, LoginResponse, OTPRequest, OTPResponse};
 use crate::AppState;
 use domain::entities::identifiers::UserID;
 use domain::entities::user::UserRole;
+use log::error;
+use server_common::auth::service::{LoginRequest, LoginResponse, OTPRequest, OTPResponse};
+
 use hyper::HeaderMap;
 use serde::Deserialize;
-use serde_json::json;
-// use std::convert::Infallible;
 use uuid::Uuid;
-use warp::{self, http::StatusCode, reject::Reject, Filter, Rejection}; //, Reply};
+use warp::{self, http::StatusCode, reject::Reject, Filter, Rejection};
 
 #[derive(Debug)]
 pub struct AuthError;
@@ -77,6 +77,7 @@ pub async fn login(
                 token: "".to_string(),
                 user_id: 0,
             };
+            error!("error: login not verified");
             Ok(warp::reply::with_status(
                 warp::reply::json(&error_response),
                 StatusCode::UNAUTHORIZED,
@@ -93,16 +94,6 @@ pub async fn login(
             ))
         }
     }
-}
-
-pub async fn protected_route(request_id: Uuid) -> Result<impl warp::Reply, Rejection> {
-    let response = json!({
-        "message": "This is a protected route!",
-        "status": "success",
-        "request_id": request_id
-    });
-
-    Ok(warp::reply::json(&response))
 }
 
 pub fn auth_middleware(

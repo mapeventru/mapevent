@@ -23,7 +23,7 @@ mod integration_tests {
         TestContext,
     ) {
         let (request_id, logger) = use_case_mock_setup();
-        let ctx = TestContext::new().await;
+        let ctx = TestContext::new(".").await;
         let repo = SeaormAdAgentRequestRepository::new(ctx.conn.clone());
         (request_id, logger, repo, ctx)
     }

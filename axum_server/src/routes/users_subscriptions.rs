@@ -20,7 +20,6 @@ use uuid::Uuid;
 pub async fn create_subscription(
     Extension(request_id): Extension<Uuid>,
     Extension(operator_id): Extension<UserID<i32>>,
-    // Extension(user_role): Extension<UserRole>,
     State(state): State<AppState>,
     Path(raw_user_id): Path<String>,
     Json(creation_request): Json<SubscriptionCreationRequest>,
@@ -38,32 +37,6 @@ pub async fn create_subscription(
     let response = sub_id;
     Ok(Json(response))
 }
-
-// pub async fn find_subscription(
-//     Extension(request_id): Extension<Uuid>,
-//     Extension(operator_role): Extension<UserRole>,
-//     Extension(operator_id): Extension<UserID<i32>>,
-//     State(state): State<AppState>,
-//     Path((user_id, sub_id)): Path<(String, String)>,
-// ) -> Result<Json<Subscription<i32>>, AppError> {
-//     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-//     let logger = LogLogger::new(rate).unwrap();
-//     let subscription_repository = &*state.subscription_repository.read().await;
-//     let find_use_case = FindSubscriptionUseCase::new(subscription_repository, &logger);
-//     let user_id = UserID::<i32>::from_str(&user_id).map_err(|e| AppError(e))?;
-//     let sub_id = SubscriptionID::<i32>::from_str(&sub_id).map_err(|e| AppError(e))?;
-//     let subscription_option = find_use_case
-//         .execute(request_id, (sub_id, operator_role, operator_id, user_id))
-//         .await
-//         .map_err(|e| AppError(e))?;
-//     match subscription_option {
-//         Some(subscription) => Ok(Json(subscription)),
-//         None => {
-//             let err = ErrorHandlingUtils::not_found_error("subscription not found", None);
-//             Err(AppError(err))
-//         }
-//     }
-// }
 
 pub async fn search_subscriptions(
     Extension(request_id): Extension<Uuid>,

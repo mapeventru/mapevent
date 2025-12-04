@@ -67,14 +67,16 @@ CREATE TABLE Organizer_Subscriptions (
 );
 
 CREATE TABLE Users (
-    ID              SERIAL,
-    role_ID         INT,
-    first_name      TEXT,
-    last_name       TEXT,
-    email           TEXT,
-    phone           TEXT,
-    tg_account      TEXT,
-    rating			INT
+    ID                  SERIAL,
+    role_ID             INT,
+    first_name          TEXT,
+    last_name           TEXT,
+    email               TEXT,
+    phone               TEXT,
+    tg_account          TEXT,
+    rating			    INT,
+    password_hash       TEXT,
+    password_created    TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE Notifications (

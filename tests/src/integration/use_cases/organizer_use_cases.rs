@@ -17,7 +17,7 @@ mod integration_tests {
 
     pub async fn common_params() -> (Uuid, MockLogger, SeaormOrganizerRepository, TestContext) {
         let (request_id, logger) = use_case_mock_setup();
-        let ctx = TestContext::new().await;
+        let ctx = TestContext::new(".").await;
         let repo = SeaormOrganizerRepository::new(ctx.conn.clone());
         (request_id, logger, repo, ctx)
     }

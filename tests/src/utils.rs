@@ -9,6 +9,8 @@ use regex::Regex;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbErr, Statement};
 use std::{
     fs::{self},
+    path::PathBuf,
+    str::FromStr,
     time::Duration,
 };
 use uuid::Uuid;
@@ -22,6 +24,7 @@ pub fn use_case_mock_setup() -> (Uuid, MockLogger) {
     (Uuid::new_v4(), MockLogger)
 }
 
+#[derive(Debug)]
 pub struct TestContext {
     pub conn: DatabaseConnection,
     schema_name: String,
@@ -40,7 +43,7 @@ pub async fn get_search_path(db: &DatabaseConnection) -> Result<String, DbErr> {
 }
 
 impl TestContext {
-    pub async fn new() -> Self {
+    pub async fn new(migrations_dir_path: &str) -> Self {
         dotenv::dotenv().ok();
         let db_host = std::env::var("DATABASE_HOST").expect("DATABASE_HOST var must be set");
         let test_db_url = format!(
@@ -63,7 +66,9 @@ impl TestContext {
         let stmt = Statement::from_string(test_db_conn.get_database_backend(), create_schema);
         test_db_conn.execute(stmt).await.unwrap();
 
-        run_migrations(&test_db_conn, &schema_name).await.unwrap();
+        run_migrations(&test_db_conn, &schema_name, migrations_dir_path)
+            .await
+            .unwrap();
         Self {
             conn: test_db_conn,
             schema_name,
@@ -88,10 +93,11 @@ impl Drop for TestContext {
 pub async fn run_migrations(
     db: &DatabaseConnection,
     schema: &str,
+    data_dir_path: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let migration_dir = "migrations";
-
-    if let Ok(entries) = fs::read_dir(migration_dir) {
+    let mut path = PathBuf::from_str(data_dir_path).expect("migrations dir correct");
+    path.push("migrations");
+    if let Ok(entries) = fs::read_dir(path) {
         let mut migration_files: Vec<_> = entries
             .filter_map(Result::ok)
             .filter(|e| {
@@ -111,15 +117,27 @@ pub async fn run_migrations(
         }
     }
 
-    static_table_loader::load_roles_from_csv(db, schema, "data/roles.csv")
-        .await
-        .unwrap();
-    static_table_loader::load_event_statuses_from_csv(db, schema, "data/event_statuses.csv")
-        .await
-        .unwrap();
-    static_table_loader::load_categories_from_csv(db, schema, "data/categories.csv")
-        .await
-        .unwrap();
+    static_table_loader::load_roles_from_csv(
+        db,
+        schema,
+        format!("{}/data/roles.csv", data_dir_path).as_str(),
+    )
+    .await
+    .unwrap();
+    static_table_loader::load_event_statuses_from_csv(
+        db,
+        schema,
+        format!("{}/data/event_statuses.csv", data_dir_path).as_str(),
+    )
+    .await
+    .unwrap();
+    static_table_loader::load_categories_from_csv(
+        db,
+        schema,
+        format!("{}/data/categories.csv", data_dir_path).as_str(),
+    )
+    .await
+    .unwrap();
 
     Ok(())
 }

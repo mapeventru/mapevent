@@ -1,10 +1,7 @@
-use std::fmt;
+use crate::{AppError, AppState};
+use server_common::auth::service::{RequestOTP, VerifyOTPRequest, VerifyPasswordRequest};
 
-use crate::auth::{LoginRequest, LoginResponse, OTPRequest, OTPResponse};
-
-use crate::AppState;
-
-use axum::extract::{FromRequest, Query};
+use axum::extract::Query;
 use axum::response::Response;
 use axum::{extract::Request, middleware::Next, Extension};
 use axum::{
@@ -13,11 +10,8 @@ use axum::{
     response::IntoResponse,
 };
 use hyper::HeaderMap;
-use log::{debug, error, warn};
-use serde::de::DeserializeOwned;
-use serde::ser::Error;
+use log::{debug, error};
 use serde::Deserialize;
-use serde_json::json;
 use uuid::Uuid;
 
 #[derive(Deserialize)]
@@ -29,13 +23,9 @@ pub async fn request_otp(
     Extension(request_id): Extension<Uuid>,
     State(app_state): State<AppState>,
     Query(query_params): Query<RequestOTPQueryParams>,
-    Json(payload): Json<OTPRequest>,
+    Json(payload): Json<RequestOTP>,
 ) -> impl IntoResponse {
-    let user_repo: std::sync::Arc<
-        tokio::sync::RwLock<
-            infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository,
-        >,
-    > = app_state.user_repository;
+    let user_repo = app_state.user_repository;
     match app_state
         .auth_service
         .request_otp(
@@ -46,141 +36,71 @@ pub async fn request_otp(
         )
         .await
     {
-        Ok(response) => (StatusCode::OK, Json(response)),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(OTPResponse {
-                success: false,
-                message: format!("Internal server error: {}", e),
-            }),
-        ),
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(e) => AppError(e).into_response(),
     }
 }
 
-#[derive(Debug)]
-pub struct SerializationError(serde_json::Error);
-
-impl fmt::Display for SerializationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Serialization error: {}", self.0)
-    }
-}
-
-impl std::error::Error for SerializationError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        None
-    }
-
-    fn description(&self) -> &str {
-        "description() is deprecated; use Display"
-    }
-
-    fn cause(&self) -> Option<&dyn std::error::Error> {
-        self.source()
-    }
-}
-
-impl IntoResponse for SerializationError {
-    fn into_response(self) -> Response {
-        error!("Serialization failed: {}", self.0);
-        (axum::http::StatusCode::BAD_REQUEST, "Invalid request body").into_response()
-    }
-}
-
-pub struct LoggingJson<T>(pub T);
-
-impl<S, T> FromRequest<S> for LoggingJson<T>
-where
-    S: Send + Sync,
-    T: DeserializeOwned,
-{
-    type Rejection = SerializationError;
-
-    async fn from_request(req: Request, _state: &S) -> Result<Self, Self::Rejection> {
-        let bytes = axum::body::to_bytes(req.into_body(), 1024 * 1024)
-            .await
-            .map_err(|err| {
-                error!("Failed to read request body: {}", err);
-                SerializationError(serde_json::Error::custom("Failed to read body"))
-            })?;
-
-        if bytes.is_empty() {
-            warn!("Empty request body received");
-            return Err(SerializationError(serde_json::Error::custom("Empty body")));
-        }
-
-        match serde_json::from_slice(&bytes) {
-            Ok(value) => Ok(LoggingJson(value)),
-            Err(err) => {
-                // Log detailed information about the failure
-                let body_str = String::from_utf8_lossy(&bytes);
-                error!("JSON deserialization failed: {}\nBody: {}", err, body_str);
-                Err(SerializationError(err))
-            }
-        }
-    }
-}
-
-#[axum::debug_handler]
-pub async fn login(
+// #[axum::debug_handler]
+pub async fn verify_otp(
     State(app_state): State<AppState>,
     Query(query_params): Query<RequestOTPQueryParams>,
-    LoggingJson(payload): LoggingJson<LoginRequest>,
+    Json(payload): Json<VerifyOTPRequest>,
 ) -> impl IntoResponse {
-    log::debug!(
-        "username: {}; otp_code: {}",
-        &payload.username,
-        &payload.otp_code
-    );
+    // log::debug!(
+    //     "username: {}; otp_code: {}",
+    //     &payload.username,
+    //     &payload.otp_code
+    // );
     match app_state
         .auth_service
-        .login(
+        .verify_otp(
             &payload.username,
             &payload.otp_code,
             query_params.otp_request_id,
         )
         .await
     {
-        Ok(Some(login_response)) => (StatusCode::OK, Json(login_response)),
-        Ok(None) => (
-            StatusCode::UNAUTHORIZED,
-            Json(LoginResponse {
-                token: "".to_string(),
-                user_id: 0,
-            }),
-        ),
-        Err(_e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(LoginResponse {
-                token: "".to_string(),
-                user_id: 0,
-            }),
-        ),
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(e) => AppError(e).into_response(),
     }
 }
 
-pub async fn protected_route(request: Request) -> impl IntoResponse {
-    let request_id = request.extensions().get::<Uuid>().unwrap();
-    Json(json!({
-        "message": "This is a protected route!",
-        "status": "success",
-        "request_id": request_id
-    }))
+// #[axum::debug_handler]
+pub async fn verify_password(
+    State(app_state): State<AppState>,
+    // Query(query_params): Query<PasswordVerifyQueryParams>,
+    Json(payload): Json<VerifyPasswordRequest>,
+) -> impl IntoResponse {
+    // log::debug!(
+    //     "user_id: {}; password: {}",
+    //     &payload.user_id,
+    //     &payload.password
+    // );
+    match app_state
+        .auth_service
+        .verify_password(payload.user_id, &payload.password)
+        .await
+    {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(e) => AppError(e).into_response(),
+    }
 }
 
-#[axum::debug_middleware]
+// #[axum::debug_middleware]
 pub async fn auth_middleware(
     State(app_state): State<AppState>,
     headers: HeaderMap,
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let token = extract_token_from_headers(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
-
-    // let app_state: &AppState = request
-    //     .extensions()
-    //     .get()
-    //     .expect("AppState missing from request extensions");
+    let token = match extract_token_from_headers(&headers).ok_or(StatusCode::UNAUTHORIZED) {
+        Ok(token) => token,
+        Err(e) => {
+            error!("error: no token in header");
+            return Err(e);
+        }
+    };
 
     match app_state.auth_service.verify_token(&token) {
         Ok((user_id, user_role)) => {
@@ -189,7 +109,10 @@ pub async fn auth_middleware(
             let response = next.run(request).await;
             Ok(response)
         }
-        Err(_) => Err(StatusCode::UNAUTHORIZED),
+        Err(e) => {
+            error!("error: token not verified: {}", e);
+            Err(StatusCode::UNAUTHORIZED)
+        }
     }
 }
 

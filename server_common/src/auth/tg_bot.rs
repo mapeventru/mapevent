@@ -1,14 +1,15 @@
+use chrono::{DateTime, Utc};
 use domain::entities::identifiers::UserID;
 use domain::entities::tg_account::TgAccount;
 use domain::entities::user::UserRole;
-use domain::errors::ErrorHandlingUtils;
+use domain::errors::{ApiError, ErrorHandlingUtils};
+// use log::error;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
-use teloxide::prelude::*; // utils::command::BotCommands};
+use teloxide::prelude::*;
 use tokio::sync::RwLock;
-use tracing::debug;
 
 #[derive(Clone)]
 pub struct TelegramOTPService {
@@ -24,15 +25,8 @@ pub struct PendingOTP {
     pub user_role: UserRole,
     pub tg_account: TgAccount,
     pub otp_code: String,
-    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub created_at: DateTime<Utc>,
 }
-
-// #[derive(Debug, Serialize, Deserialize)]
-// struct TelegramUser {
-//     id: i64,
-//     username: Option<String>,
-//     first_name: String,
-// }
 
 impl TelegramOTPService {
     pub async fn new(bot_token: String, tg_server: String) -> Self {
@@ -49,68 +43,13 @@ impl TelegramOTPService {
             pending_otps_tests: Arc::new(RwLock::new(HashMap::new())),
             user_chat_mapping: Arc::new(RwLock::new(HashMap::new())),
         };
+
         service
             .register_user_chat_id(&test_user_tg_account, test_user_chat_id)
             .await;
 
         service
     }
-
-    // pub async fn fill_usernames(&self) {
-    //     let mut dialogs = self.bot.get_dialogs().await.expect("Failed to get dialogs");
-
-    //     while let Some((chat, _)) = dialogs.next().await.expect("Failed to get next dialog") {
-    //         processed_chats += 1;
-    //         log::info!(
-    //             "Processing chat: {} (ID: {})",
-    //             get_chat_name(&chat),
-    //             chat.id
-    //         );
-
-    //         // Get chat history
-    //         if let Ok(messages) = bot.get_chat_history(chat.id).await {
-    //             let mut message_count = 0;
-
-    //             for message in messages {
-    //                 message_count += 1;
-
-    //                 // Extract username from message sender
-    //                 if let Some(user) = message.from() {
-    //                     if let Some(username) = &user.username {
-    //                         all_usernames.insert(username.clone());
-    //                         log::debug!("Found username: @{}", username);
-    //                     }
-    //                 }
-
-    //                 // Also check for forwarded messages
-    //                 if let Some(forward_from) = message.forward_from() {
-    //                     if let Some(username) = &forward_from.username {
-    //                         all_usernames.insert(username.clone());
-    //                         log::debug!("Found forwarded username: @{}", username);
-    //                     }
-    //                 }
-
-    //                 // Check message replies
-    //                 if let Some(reply_to_message) = message.reply_to_message() {
-    //                     if let Some(user) = reply_to_message.from() {
-    //                         if let Some(username) = &user.username {
-    //                             all_usernames.insert(username.clone());
-    //                             log::debug!("Found reply username: @{}", username);
-    //                         }
-    //                     }
-    //                 }
-    //             }
-
-    //             log::info!(
-    //                 "Processed {} messages in chat '{}'",
-    //                 message_count,
-    //                 get_chat_name(&chat)
-    //             );
-    //         } else {
-    //             log::warn!("Failed to get history for chat: {}", get_chat_name(&chat));
-    //         }
-    //     }
-    // }
 
     pub async fn register_user_chat_id(&self, tg_account: &TgAccount, chat_id: i64) {
         self.user_chat_mapping
@@ -131,13 +70,12 @@ impl TelegramOTPService {
         otp_request_id: Option<String>,
     ) -> Result<String, Box<dyn std::error::Error>> {
         let otp_code = Self::generate_otp();
+        // let otp_code = "1234".to_owned();
 
         let chat_id = self
             .get_chat_id_by_username(&tg_account)
             .await
             .ok_or_else(|| format!("No chat_id found for username: '{}'", tg_account.0))?;
-
-        println!("chat_id: {}", chat_id);
 
         let message = if let Some(otp_request_id) = &otp_request_id {
             format!(
@@ -152,21 +90,17 @@ impl TelegramOTPService {
             )
         };
 
-        println!("message: {}", message);
-
         self.bot
             .send_message(ChatId(chat_id), &message)
             .parse_mode(teloxide::types::ParseMode::MarkdownV2)
             .await?;
-
-        debug!("pending_otp: {}", otp_code);
 
         let pending_otp = PendingOTP {
             user_id,
             user_role,
             tg_account: tg_account.clone(),
             otp_code: otp_code.clone(),
-            created_at: chrono::Utc::now(),
+            created_at: Utc::now(),
         };
 
         if let Some(otp_request_id) = otp_request_id {
@@ -189,7 +123,7 @@ impl TelegramOTPService {
         tg_account: &TgAccount,
         otp_code: &str,
         otp_request_id: Option<String>,
-    ) -> Result<Option<(UserID<i32>, UserRole)>, Box<dyn std::error::Error>> {
+    ) -> Result<(UserID<i32>, UserRole), ApiError> {
         let pending_otp_option = if let Some(otp_request_id) = otp_request_id.as_ref() {
             let pending_otps_tests = self.pending_otps_tests.read().await;
             pending_otps_tests.get(otp_request_id).cloned()
@@ -198,34 +132,34 @@ impl TelegramOTPService {
             pending_otps.get(tg_account).cloned()
         };
 
+        let err;
         if let Some(pending_otp) = pending_otp_option {
-            let now = chrono::Utc::now();
-            let duration = now - pending_otp.created_at;
-
-            if duration.num_minutes() > 5 {
-                self.remove_otp(tg_account, otp_request_id.as_ref()).await;
-                return Ok(None);
-            }
-
             if pending_otp.otp_code == otp_code {
                 let user_id = pending_otp.user_id.clone();
                 let user_role = pending_otp.user_role.clone();
                 self.remove_otp(tg_account, otp_request_id.as_ref()).await;
-                return Ok(Some((user_id, user_role)));
+                return Ok((user_id, user_role));
             } else {
+                let message = "OTP mismatch";
+                // error!("{}", message);
+                err = ErrorHandlingUtils::forbidden_error(message);
             }
+        } else {
+            let message = "No OTP found :(";
+            // error!("{}", message);
+            err = ErrorHandlingUtils::forbidden_error(message);
         }
 
-        Ok(None)
+        Err(err)
     }
 
     pub async fn remove_otp(&self, tg_account: &TgAccount, otp_request_id: Option<&String>) {
         if let Some(otp_request_id) = otp_request_id {
             let mut pending_otps_tests = self.pending_otps_tests.write().await;
-            pending_otps_tests.remove(otp_request_id)
+            pending_otps_tests.remove(otp_request_id);
         } else {
             let mut pending_otps = self.pending_otps.write().await;
-            pending_otps.remove(tg_account)
+            pending_otps.remove(tg_account);
         };
     }
 
@@ -267,9 +201,6 @@ impl TelegramOTPService {
         let bot = self.bot.clone();
         let service = self.clone();
 
-        // let (shutdown_sender, shutdown_receiver) = tokio::sync::oneshot::channel();
-
-        // tokio::spawn(async move {
         let handler = Update::filter_message().endpoint(
             |_bot: Bot, msg: Message, service: TelegramOTPService| async move {
                 if let Some(text) = msg.text() {
@@ -279,51 +210,15 @@ impl TelegramOTPService {
                         }
                     }
                 }
-                // sleep(Duration::from_secs(1)).await;
                 respond(())
             },
         );
 
-        // use teloxide::update_listeners::polling_default;
-
-        // let listener = teloxide::update_listeners::polling_default(bot.clone()).await;
-        // .bot(bot.clone())
-        // .timeout(Duration::from_secs(15)) // 15 seconds between requests
-        // .build();
-
         Dispatcher::builder(bot, handler)
             .dependencies(dptree::deps![service])
-            // .enable_ctrlc_handler()
             .build()
-            // .listener(
-            //     teloxide::listeners::polling::PollingListener::builder()
-            //         .bot(bot.clone())
-            //         .timeout(Duration::from_secs(1))  // 30 second delay
-            //         .build()
-            // )
-            // .dispatch_with_listener(
-            //     listener,
-            //     LoggingErrorHandler::with_custom_text("Polling error"),
-            // )
             .dispatch()
             .await;
-
-        // Dispatcher::builder(bot, handler)
-        //     .dependencies(dptree::deps![service])
-        //     // .enable_ctrlc_handler()
-        //     .build()
-        //     .shut(async {
-        //         shutdown_receiver.await.ok();
-        //     })
-        //     .dispatch()
-        //     .await;
-
-        // dispatcher
-        //     .dispatch_with_listener(ctrl_c, LoggingErrorHandler::new())
-        //     .await;
-        // })
-        // .await
-        // .ok();
     }
 
     fn generate_otp() -> String {

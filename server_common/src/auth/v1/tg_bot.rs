@@ -2,13 +2,14 @@ use domain::entities::identifiers::UserID;
 use domain::entities::tg_account::TgAccount;
 use domain::entities::user::UserRole;
 use domain::errors::ErrorHandlingUtils;
+use log::debug;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
-use teloxide::prelude::*; // utils::command::BotCommands};
+use teloxide::prelude::*;
 use tokio::sync::RwLock;
-use tracing::debug;
+// use tracing::debug;
 
 #[derive(Clone)]
 pub struct TelegramOTPService {
@@ -26,13 +27,6 @@ pub struct PendingOTP {
     pub otp_code: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
-
-// #[derive(Debug, Serialize, Deserialize)]
-// struct TelegramUser {
-//     id: i64,
-//     username: Option<String>,
-//     first_name: String,
-// }
 
 impl TelegramOTPService {
     pub async fn new(bot_token: String, tg_server: String) -> Self {
@@ -55,62 +49,6 @@ impl TelegramOTPService {
 
         service
     }
-
-    // pub async fn fill_usernames(&self) {
-    //     let mut dialogs = self.bot.get_dialogs().await.expect("Failed to get dialogs");
-
-    //     while let Some((chat, _)) = dialogs.next().await.expect("Failed to get next dialog") {
-    //         processed_chats += 1;
-    //         log::info!(
-    //             "Processing chat: {} (ID: {})",
-    //             get_chat_name(&chat),
-    //             chat.id
-    //         );
-
-    //         // Get chat history
-    //         if let Ok(messages) = bot.get_chat_history(chat.id).await {
-    //             let mut message_count = 0;
-
-    //             for message in messages {
-    //                 message_count += 1;
-
-    //                 // Extract username from message sender
-    //                 if let Some(user) = message.from() {
-    //                     if let Some(username) = &user.username {
-    //                         all_usernames.insert(username.clone());
-    //                         log::debug!("Found username: @{}", username);
-    //                     }
-    //                 }
-
-    //                 // Also check for forwarded messages
-    //                 if let Some(forward_from) = message.forward_from() {
-    //                     if let Some(username) = &forward_from.username {
-    //                         all_usernames.insert(username.clone());
-    //                         log::debug!("Found forwarded username: @{}", username);
-    //                     }
-    //                 }
-
-    //                 // Check message replies
-    //                 if let Some(reply_to_message) = message.reply_to_message() {
-    //                     if let Some(user) = reply_to_message.from() {
-    //                         if let Some(username) = &user.username {
-    //                             all_usernames.insert(username.clone());
-    //                             log::debug!("Found reply username: @{}", username);
-    //                         }
-    //                     }
-    //                 }
-    //             }
-
-    //             log::info!(
-    //                 "Processed {} messages in chat '{}'",
-    //                 message_count,
-    //                 get_chat_name(&chat)
-    //             );
-    //         } else {
-    //             log::warn!("Failed to get history for chat: {}", get_chat_name(&chat));
-    //         }
-    //     }
-    // }
 
     pub async fn register_user_chat_id(&self, tg_account: &TgAccount, chat_id: i64) {
         self.user_chat_mapping
@@ -137,7 +75,7 @@ impl TelegramOTPService {
             .await
             .ok_or_else(|| format!("No chat_id found for username: '{}'", tg_account.0))?;
 
-        println!("chat_id: {}", chat_id);
+        // println!("chat_id: {}", chat_id);
 
         let message = if let Some(otp_request_id) = &otp_request_id {
             format!(
@@ -152,14 +90,14 @@ impl TelegramOTPService {
             )
         };
 
-        println!("message: {}", message);
+        // println!("message: {}", message);
 
         self.bot
             .send_message(ChatId(chat_id), &message)
             .parse_mode(teloxide::types::ParseMode::MarkdownV2)
             .await?;
 
-        debug!("pending_otp: {}", otp_code);
+        // debug!("pending_otp: {}", otp_code);
 
         let pending_otp = PendingOTP {
             user_id,
@@ -213,6 +151,10 @@ impl TelegramOTPService {
                 self.remove_otp(tg_account, otp_request_id.as_ref()).await;
                 return Ok(Some((user_id, user_role)));
             } else {
+                debug!(
+                    "ERRORR: otps don't match: pending: {}; got: {}",
+                    pending_otp.otp_code, otp_code
+                );
             }
         }
 
@@ -265,12 +207,8 @@ impl TelegramOTPService {
 
     pub async fn start_bot_listener(self) {
         let bot = self.bot.clone();
-        // bot.tim
         let service = self.clone();
 
-        // let (shutdown_sender, shutdown_receiver) = tokio::sync::oneshot::channel();
-
-        // tokio::spawn(async move {
         let handler = Update::filter_message().endpoint(
             |_bot: Bot, msg: Message, service: TelegramOTPService| async move {
                 if let Some(text) = msg.text() {
@@ -280,51 +218,15 @@ impl TelegramOTPService {
                         }
                     }
                 }
-                // sleep(Duration::from_secs(1)).await;
                 respond(())
             },
         );
 
-        // use teloxide::update_listeners::polling_default;
-
-        // let listener = teloxide::update_listeners::polling_default(bot.clone()).await;
-        // .bot(bot.clone())
-        // .timeout(Duration::from_secs(15)) // 15 seconds between requests
-        // .build();
-
         Dispatcher::builder(bot, handler)
             .dependencies(dptree::deps![service])
-            // .enable_ctrlc_handler()
             .build()
-            // .listener(
-            //     teloxide::listeners::polling::PollingListener::builder()
-            //         .bot(bot.clone())
-            //         .timeout(Duration::from_secs(1))  // 30 second delay
-            //         .build()
-            // )
-            // .dispatch_with_listener(
-            //     listener,
-            //     LoggingErrorHandler::with_custom_text("Polling error"),
-            // )
             .dispatch()
             .await;
-
-        // Dispatcher::builder(bot, handler)
-        //     .dependencies(dptree::deps![service])
-        //     // .enable_ctrlc_handler()
-        //     .build()
-        //     .shut(async {
-        //         shutdown_receiver.await.ok();
-        //     })
-        //     .dispatch()
-        //     .await;
-
-        // dispatcher
-        //     .dispatch_with_listener(ctrl_c, LoggingErrorHandler::new())
-        //     .await;
-        // })
-        // .await
-        // .ok();
     }
 
     fn generate_otp() -> String {

@@ -185,7 +185,6 @@ impl<ID: Identifier> FakeEntity<ID> for Event<ID> {
         let data = EventCreationData::new(
             title,
             description,
-            UserID::new(raw_user_id),
             LocationID::new(raw_location_id),
             OrganizerID::new(raw_organizer_id),
             category_ids,
@@ -195,7 +194,7 @@ impl<ID: Identifier> FakeEntity<ID> for Event<ID> {
             "/".to_string(),
         )
         .unwrap();
-        let mut event = Self::new(EventID::new(id), data);
+        let mut event = Self::new(EventID::new(id), data, UserID::new(raw_user_id));
         event.set_status(status);
         event
     }

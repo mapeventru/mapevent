@@ -77,7 +77,7 @@ def create_skipped_junit_from_rust_metadata(json_file, output_file):
         print(f"Error: {e}")
         sys.exit(1)
 
-
+        
 def determine_classname(test_name):
     import re
     
@@ -90,10 +90,10 @@ def determine_classname(test_name):
     integration_patterns = [
         r'^([^:]+)::use_cases::(.+?)_use_cases::integration_tests::(.+)$'
     ]
-    
+
     e2e_patterns = [
-        r'^e2e::([^:]+)::(.+)$',
-        r'^e2e_tests::([^:]+)::(.+)$'
+        r'^Feature: ([^:]+):',  # Matches cucumber JUnit format
+        r'Scenario: ([^:]+)',   # Matches scenario names
     ]
     
     for pattern in unit_patterns:
@@ -108,11 +108,13 @@ def determine_classname(test_name):
             _, test_module, _ = match.groups()
             return f"integration.{test_module}"
     
+    # Add E2E patterns for cucumber format
     for pattern in e2e_patterns:
         match = re.match(pattern, test_name)
         if match:
-            test_feature, _ = match.groups()
-            return f"e2e.{test_feature}"
+            feature_or_scenario = match.group(1).strip()
+            if pattern.startswith('Feature:'):
+                return f"e2e.{feature_or_scenario}"
     
     parts = test_name.split('::')
     if len(parts) >= 2:

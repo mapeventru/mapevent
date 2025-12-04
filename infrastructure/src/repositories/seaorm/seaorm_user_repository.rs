@@ -6,8 +6,10 @@ use domain::dto::commands::user::UserCreationData;
 use domain::dto::requests::user::UserCreationRequest;
 use domain::entities::email::Email;
 use domain::entities::identifiers::UserID;
+use domain::entities::password_hash::PasswordHash;
 use domain::entities::phone::Phone;
 use domain::entities::tg_account::TgAccount;
+use domain::entities::user::UserRole;
 use domain::repositories::user_repository::UserRepository;
 
 use sea_orm::prelude::*;
@@ -49,9 +51,15 @@ impl UserRepository<i32> for SeaormUserRepository {
                 db_user.email,
                 db_user.phone,
                 db_user.tg_account,
+                db_user.password_hash.clone(),
             );
-            let data = UserCreationData::from_request(request)?;
-            let user = User::new(UserID::<i32>::new(db_user.id), data);
+            let mut data = UserCreationData::from_request(request)?;
+            data.password_hash = db_user
+                .password_hash
+                .map(|ph| PasswordHash::from_hash(ph.as_str()));
+            data.password_created = db_user.password_created.map(|dt| dt.to_utc());
+            let mut user = User::new(UserID::<i32>::new(db_user.id), data);
+            user.set_role(UserRole::from_int(db_user.role_id as usize)?);
             return Ok(Some(user));
         }
         Ok(None)
@@ -67,8 +75,13 @@ impl UserRepository<i32> for SeaormUserRepository {
                 db_user.email,
                 db_user.phone,
                 db_user.tg_account,
+                db_user.password_hash.clone(),
             );
-            let data = UserCreationData::from_request(request)?;
+            let mut data = UserCreationData::from_request(request)?;
+            data.password_hash = db_user
+                .password_hash
+                .map(|ph| PasswordHash::from_hash(ph.as_str()));
+            data.password_created = db_user.password_created.map(|dt| dt.to_utc());
             let user = User::new(UserID::<i32>::new(db_user.id), data);
             users.push(user);
         }
@@ -86,6 +99,10 @@ impl UserRepository<i32> for SeaormUserRepository {
             email: Set(user_creation_data.email.map(|e| e.0)),
             phone: Set(user_creation_data.phone.map(|p| p.0)),
             tg_account: Set(user_creation_data.tg_account.0),
+            password_hash: Set(user_creation_data.password_hash.map(|ph| ph.0)),
+            password_created: Set(user_creation_data
+                .password_created
+                .map(|dt| dt.fixed_offset())),
             ..Default::default()
         };
         // UserActiveModel::new();
@@ -105,6 +122,8 @@ impl UserRepository<i32> for SeaormUserRepository {
             email: Set(user.get_email().map(|e| e.0.clone())),
             phone: Set(user.get_phone().map(|p| p.0.clone())),
             tg_account: Set(user.get_tg_account().0.clone()),
+            password_hash: Set(user.get_password_hash().map(|ph| ph.0)),
+            password_created: Set(user.get_password_created().map(|dt| dt.fixed_offset())),
             ..Default::default()
         };
         let updated_user = updated_user_active_model.update(&self.db).await?;
@@ -134,9 +153,15 @@ impl UserRepository<i32> for SeaormUserRepository {
                 db_user.email,
                 db_user.phone,
                 db_user.tg_account,
+                db_user.password_hash.clone(),
             );
-            let data = UserCreationData::from_request(request)?;
-            let user = User::new(UserID::<i32>::new(db_user.id), data);
+            let mut data = UserCreationData::from_request(request)?;
+            data.password_hash = db_user
+                .password_hash
+                .map(|ph| PasswordHash::from_hash(ph.as_str()));
+            data.password_created = db_user.password_created.map(|dt| dt.to_utc());
+            let mut user = User::new(UserID::<i32>::new(db_user.id), data);
+            user.set_role(UserRole::from_int(db_user.role_id as usize)?);
             return Ok(Some(user));
         }
         Ok(None)
@@ -157,9 +182,15 @@ impl UserRepository<i32> for SeaormUserRepository {
                 db_user.email,
                 db_user.phone,
                 db_user.tg_account,
+                db_user.password_hash.clone(),
             );
-            let data = UserCreationData::from_request(request)?;
-            let user = User::new(UserID::<i32>::new(db_user.id), data);
+            let mut data = UserCreationData::from_request(request)?;
+            data.password_hash = db_user
+                .password_hash
+                .map(|ph| PasswordHash::from_hash(ph.as_str()));
+            data.password_created = db_user.password_created.map(|dt| dt.to_utc());
+            let mut user = User::new(UserID::<i32>::new(db_user.id), data);
+            user.set_role(UserRole::from_int(db_user.role_id as usize)?);
             return Ok(Some(user));
         }
         Ok(None)
@@ -180,9 +211,15 @@ impl UserRepository<i32> for SeaormUserRepository {
                 db_user.email,
                 db_user.phone,
                 db_user.tg_account,
+                db_user.password_hash.clone(),
             );
-            let data = UserCreationData::from_request(request)?;
-            let user = User::new(UserID::<i32>::new(db_user.id), data);
+            let mut data = UserCreationData::from_request(request)?;
+            data.password_hash = db_user
+                .password_hash
+                .map(|ph| PasswordHash::from_hash(ph.as_str()));
+            data.password_created = db_user.password_created.map(|dt| dt.to_utc());
+            let mut user = User::new(UserID::<i32>::new(db_user.id), data);
+            user.set_role(UserRole::from_int(db_user.role_id as usize)?);
             return Ok(Some(user));
         }
         Ok(None)

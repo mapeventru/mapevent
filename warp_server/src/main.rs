@@ -1,23 +1,18 @@
-mod auth;
-mod config;
-mod connection;
-mod jwt;
-mod metrics;
 mod routes;
-mod tg_bot;
 
+use domain::entities::identifiers::CategoryID;
 use domain::errors::ApiError;
-// use domain::errors::StatusCode as DomainStatusCode;
 use routes::auth::*;
 use routes::events::*;
-// use routes::locations::*;
-// use routes::organizers::*;
-// use routes::users::*;
-
-use auth::AuthService;
-use config::AppConfig;
-use domain::entities::event::Event;
-use domain::entities::identifiers::CategoryID;
+use server_common::auth::jwt::JWTService;
+use server_common::auth::service::AuthService;
+use server_common::auth::tg_bot::TelegramOTPService;
+use server_common::utils::config;
+use server_common::utils::connection;
+use server_common::utils::metrics::{self, Sampler};
+// use tower::ServiceBuilder;
+// use tower_http::trace::TraceLayer;
+use arc_swap::ArcSwap;
 use infrastructure::repositories::seaorm::seaorm_organizer_repository::SeaormOrganizerRepository;
 use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
 use infrastructure::repositories::seaorm::{
@@ -25,17 +20,12 @@ use infrastructure::repositories::seaorm::{
     seaorm_event_repository::SeaormEventRepository,
     seaorm_location_repository::SeaormLocationRepository,
 };
-use jwt::JWTService;
-// use serde_json::json;
-use arc_swap::ArcSwap;
 use log::warn;
-use metrics::Sampler;
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
-use tg_bot::TelegramOTPService;
 use tokio::sync::RwLock;
 use tracing::debug;
 use tracing_subscriber::{filter, layer::SubscriberExt, reload, util::SubscriberInitExt};
@@ -71,18 +61,13 @@ pub struct DateFilter {
 #[derive(Clone)]
 pub struct AppState {
     pub sampler: Arc<Sampler>,
-    pub config: Arc<ArcSwap<AppConfig>>,
+    pub config: Arc<ArcSwap<config::AppConfig>>,
     pub event_repository: Arc<RwLock<SeaormEventRepository>>,
     pub user_repository: Arc<RwLock<SeaormUserRepository>>,
     pub location_repository: Arc<RwLock<SeaormLocationRepository>>,
     pub organizer_repository: Arc<RwLock<SeaormOrganizerRepository>>,
     pub category_repository: Arc<RwLock<SeaormCategoryRepository>>,
     auth_service: Arc<AuthService>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EventsResponse {
-    pub events: Vec<Event<i32>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -322,11 +307,6 @@ async fn main() {
         .and(warp::query::<RequestOTPQueryParams>())
         .and_then(login);
 
-    let protected_route = warp::path!("api" / "v1" / "protected")
-        .and(warp::get())
-        .and(attach_request_id())
-        .and_then(protected_route);
-
     // // For routes that require authentication, use the auth middleware:
     // let authenticated_user_routes = warp::path!("api" / "v1" / "users" / u32)
     //     .and(warp::get())
@@ -442,7 +422,6 @@ async fn main() {
 
     let api_routes = register_route
         .or(login_route)
-        .or(protected_route)
         // .or(find_user_route)
         // .or(delete_user_route)
         // .or(edit_user_route)
@@ -467,6 +446,66 @@ async fn main() {
     let static_files = warp::fs::dir("/root/dist");
 
     let fallback = warp::fs::file("/root/dist/index.html");
+
+    // let trace_layer = TraceLayer::new_for_http()
+    //     .make_span_with(|req: &hyper::Request<_>| {
+    //         let request_id = req
+    //             .extensions()
+    //             .get::<Uuid>()
+    //             .map(|id| id.to_string())
+    //             .unwrap_or_else(|| "unknown".to_string());
+            
+    //         // let request_id = req.extensions().get::<Uuid>().unwrap();
+    //         tracing::info_span!(
+    //             "request",
+    //             request_id = %request_id,
+    //             method = %req.method(),
+    //             uri = %req.uri(),
+    //         )
+    //     })
+    //     .on_request(|request: &hyper::Request<_>, _span: &tracing::Span| {
+    //         let ip = request
+    //             .headers()
+    //             .get("x-forwarded-for")
+    //             .and_then(|v| v.to_str().ok())
+    //             .or_else(|| {
+    //                 request
+    //                     .headers()
+    //                     .get("x-real-ip")
+    //                     .and_then(|v| v.to_str().ok())
+    //             })
+    //             .unwrap_or("unknown");
+    //         tracing::info!("Request from IP: {}", ip);
+    //     })
+    //     .on_response(
+    //         |response: &hyper::http::Response<_>,
+    //          latency: std::time::Duration,
+    //          _span: &tracing::Span| {
+    //             tracing::info!(
+    //                 "Response generated (status: {}) in {:?}",
+    //                 response.status(),
+    //                 latency
+    //             );
+    //         },
+    //     )
+    //     .on_failure(
+    //         |error: tower_http::classify::ServerErrorsFailureClass,
+    //          latency: std::time::Duration,
+    //          _span: &tracing::Span| {
+    //             match error {
+    //                 tower_http::classify::ServerErrorsFailureClass::StatusCode(status) => {
+    //                     tracing::error!("Server error: {}", status);
+    //                 }
+    //                 tower_http::classify::ServerErrorsFailureClass::Error(err) => {
+    //                     tracing::error!("Handler error: {:?}", err);
+    //                 }
+    //             }
+    //             tracing::error!("Failed after {:?}", latency);
+    //         },
+    //     );
+
+    // let service = ServiceBuilder::new()
+    //     .layer(trace_layer);
 
     let app = api_routes
         .or(static_files)

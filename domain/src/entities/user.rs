@@ -1,9 +1,10 @@
 use super::identifiers::{Identifier, UserID};
-use crate::dto::commands::user::UserCreationData;
 use crate::entities::email::Email;
 use crate::entities::phone::Phone;
 use crate::entities::tg_account::TgAccount;
 use crate::validators::user_name_validator::is_valid_name;
+use crate::{dto::commands::user::UserCreationData, entities::password_hash::PasswordHash};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize, Serializer};
 use std::fmt::{Debug, Display, Error, Formatter};
 
@@ -184,6 +185,8 @@ pub struct User<ID: Identifier> {
     phone: Option<Phone>,
     tg_account: TgAccount,
     rating: u32,
+    password_hash: Option<PasswordHash>,
+    password_created: Option<DateTime<Utc>>,
 }
 
 impl<ID: Identifier> User<ID> {
@@ -218,6 +221,8 @@ impl<ID: Identifier> User<ID> {
             phone: data.phone,
             tg_account: data.tg_account,
             rating: User::<ID>::DEFAULT_RATING,
+            password_hash: data.password_hash,
+            password_created: data.password_created,
         }
     }
     pub fn get_id(&self) -> &UserID<ID> {
@@ -244,6 +249,15 @@ impl<ID: Identifier> User<ID> {
     pub fn get_rating(&self) -> u32 {
         self.rating
     }
+    pub fn is_password_set(&self) -> bool {
+        self.password_hash.is_some()
+    }
+    pub fn get_password_hash(&self) -> Option<PasswordHash> {
+        self.password_hash.clone()
+    }
+    pub fn get_password_created(&self) -> Option<DateTime<Utc>> {
+        self.password_created.clone()
+    }
     pub fn set_role(&mut self, new_role: UserRole) {
         self.role = new_role
     }
@@ -265,14 +279,32 @@ impl<ID: Identifier> User<ID> {
     pub fn set_rating(&mut self, new_rating: u32) {
         self.rating = new_rating
     }
+    pub fn set_password_hash(
+        &mut self,
+        new_password_hash: Option<PasswordHash>,
+        new_password_created: Option<DateTime<Utc>>,
+    ) {
+        self.password_hash = new_password_hash;
+        self.password_created = new_password_created;
+    }
 }
+
+// impl<ID: Identifier> Display for User<ID> {
+//     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
+//         write!(
+//             f,
+//             "user [{:?}] [{:?}] has tg_account {}",
+//             self.id, self.role, self.tg_account.0
+//         )
+//     }
+// }
 
 impl<ID: Identifier> Display for User<ID> {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         write!(
             f,
-            "user [{:?}] [{:?}] has tg_account {}",
-            self.id, self.role, self.tg_account.0
+            "user [{:?}] [{:?}] has tg_account {:?}; f_name: {:?}; l_name: {:?}; phone: {:?}; role: {:?}, rating: {:?}; ph: {:?}",
+            self.id, self.role, self.tg_account.0, self.first_name, self.last_name, self.phone, self.role, self.rating, self.password_hash
         )
     }
 }

@@ -47,6 +47,8 @@ impl<ID: Identifier> FakeEntity<ID> for User<ID> {
             Some(Email::new(&raw_email).unwrap()),
             Some(Phone::new(&raw_phone).unwrap()),
             TgAccount::new(&raw_tg_username).unwrap(),
+            None,
+            None,
         );
         let mut user = Self::new(UserID::new(id), creation_data);
         user.set_role(role);

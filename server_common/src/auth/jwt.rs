@@ -2,16 +2,17 @@ use chrono::{Duration, Utc};
 use domain::entities::{identifiers::UserID, user::UserRole};
 use domain::errors::{ApiError, ErrorHandlingUtils};
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
+use log::error;
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::str::FromStr;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
-    pub user_id: String, // User ID
-    pub role: String,    // User Role
-    pub exp: usize,      // Expiration time
-    pub iat: usize,      // Issued at
+    pub user_id: String,
+    pub role: String,
+    pub exp: usize,
+    pub iat: usize,
 }
 
 #[derive(Debug)]
@@ -87,6 +88,7 @@ impl JWTService {
     ) -> Result<(UserID<i32>, UserRole), ApiError> {
         let claims = self.verify_token(token).map_err(|e| {
             let err_msg = format!("JWTError: '{}'", e);
+            error!("error: token not extracted: {}", err_msg);
             ErrorHandlingUtils::unauthorized_error(&err_msg)
         })?;
         let user_id = UserID::from_str(&claims.user_id).map_err(|e| {

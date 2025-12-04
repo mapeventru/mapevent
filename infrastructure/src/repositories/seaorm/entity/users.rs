@@ -19,6 +19,10 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub tg_account: String,
     pub rating: i32,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub password_hash: Option<String>,
+    #[sea_orm(nullable)]
+    pub password_created: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

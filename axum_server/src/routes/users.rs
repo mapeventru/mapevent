@@ -14,7 +14,6 @@ use std::str::FromStr;
 use std::sync::atomic::Ordering;
 use uuid::Uuid;
 
-// #[axum::debug_handler]
 pub async fn edit_user(
     Extension(request_id): Extension<Uuid>,
     Extension(operator_id): Extension<UserID<i32>>,

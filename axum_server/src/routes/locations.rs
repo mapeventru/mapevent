@@ -115,7 +115,6 @@ pub async fn search_locations(
         .map_err(|e| AppError(e))?;
 
     let pagination = PaginationResponse {
-        // page_size: search_results.page_size,
         current_page,
         last_page,
     };

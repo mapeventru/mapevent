@@ -218,12 +218,19 @@ paths:
         '403': 
           description: Not enough permissions
           
-    get:
+  /users/subscriptions/search:
+    post:
       summary: Search subscriptions by user ID
       tags:
         - Subscriptions
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionSearchRequest'
       responses:
         '200':
           description: Subscriptions found
@@ -719,6 +726,7 @@ components:
           nullable: true
         phone:
           type: string
+          example: "+7 123-456-7890"
           nullable: true
         tg_account:
           type: string
@@ -851,7 +859,6 @@ components:
       required:
         - title
         - description
-        - user_id
         - location_id
         - organizer_id
         - category_ids
@@ -867,9 +874,6 @@ components:
         description:
           type: string
           example: "Event description"
-        user_id:
-          type: string
-          example: "1"
         location_id:
           type: string
           example: "2"
@@ -921,10 +925,6 @@ components:
           nullable: true
           example: "on_moderation"
           enum: ["on_moderation", "published"]
-        user_id:
-          type: string
-          nullable: true
-          example: "1"
         location_id:
           type: string
           nullable: true
@@ -1032,8 +1032,8 @@ components:
               type: array
               nullable: false
               items:
-                type: string
-              example: ["1", "2"]
+                type: integer
+              example: [1, 2]
           
         location_filter:
           nullable: true
@@ -1041,8 +1041,8 @@ components:
           properties:
             target_location_id:
               nullable: false
-              type: string
-              example: "1"
+              type: integer
+              example: 1
           
         pagination:
           $ref: '#/components/schemas/PaginationRequest'
@@ -1110,6 +1110,7 @@ components:
       properties:
         category:
           type: string
+          enum: ["EventCategory", "EventLocation", "EventOrganizer"]
         user_id:
           type: integer
         target_id:
@@ -1126,6 +1127,17 @@ components:
           type: integer
         target_id:
           type: integer
+          
+    SubscriptionSearchRequest:
+      type: object
+      required:
+        - user_id
+        - pagination
+      properties:
+        user_id:
+          type: integer
+        pagination:
+          $ref: '#/components/schemas/PaginationRequest'
           
     PaginationRequest:
       type: object

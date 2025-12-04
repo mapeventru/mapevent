@@ -78,7 +78,10 @@ where
             self.logger.warn(request_id, &e.get_error_message());
             return Err(e);
         }
-        let creation_result = self.repository.create(event_creation_data).await;
+        let creation_result = self
+            .repository
+            .create(event_creation_data, user.get_id().to_owned())
+            .await;
         match creation_result {
             Ok(event_id) => {
                 self.logger.info(

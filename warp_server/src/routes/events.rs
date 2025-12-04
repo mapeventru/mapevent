@@ -1,15 +1,19 @@
-use crate::{AppError, AppState, CategoriesResponse, CategoryItem, EventsResponse};
+use crate::{AppError, AppState, CategoriesResponse, CategoryItem};
 use application::use_cases::category::get_all_categories_use_case::GetAllCategoriesUseCase;
 use application::use_cases::event::create_event_use_case::CreateEventUseCase;
 use application::use_cases::event::edit_event_use_case::EditEventUseCase;
 use application::use_cases::event::find_event_use_case::FindEventUseCase;
+// use application::use_cases::event::get_events_last_page_use_case::GetEventsLastPageUseCase;
 use application::use_cases::event::remove_event_use_case::RemoveEventUseCase;
-use application::use_cases::event::search_events_use_case::SearchEventsUseCase;
+use application::use_cases::event::search_events_use_case::{
+    SearchEventsResults, SearchEventsUseCase,
+};
 use application::use_cases::interfaces::AbstractUseCase;
 use application::use_cases::user::find_user_use_case::FindUserUseCase;
 use domain::dto::requests::event::{EventCreationRequest, EventEditRequest};
-use domain::entities::event::{Event, EventFilter};
+use domain::entities::event::EventFilter;
 use domain::entities::identifiers::{EventID, UserID};
+// use domain::entities::pagination::PaginationResponse;
 use domain::entities::user::UserRole;
 use domain::errors::ErrorHandlingUtils;
 // use hyper::body::Body;
@@ -53,20 +57,30 @@ pub async fn search_events(
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
     let logger = LogLogger::new(rate).unwrap();
     let event_repository = &*state.event_repository.read().await;
+    // let get_last_page_use_case = GetEventsLastPageUseCase::new(event_repository, &logger);
     let search_use_case = SearchEventsUseCase::new(event_repository, &logger);
-
-    let mut filter = filter;
-    filter.location_filter = None;
+    // let current_page = filter.pagination.current_page;
     let max_radius = state.config.load().max_search_radius;
     let max_page_size = state.config.load().max_page_size;
 
-    let events: Vec<Event<i32>> = search_use_case
+    // let last_page = get_last_page_use_case
+    //     .execute(request_id, (filter.pagination.page_size, max_page_size))
+    //     .await
+    //     .map_err(|e| AppError(e))?;
+    let result: SearchEventsResults<i32> = search_use_case
         .execute(request_id, (filter, max_radius, max_page_size))
         .await
         .map_err(|e| warp::reject::custom(AppError(e)))?;
 
-    let response = EventsResponse { events };
-    Ok(warp::reply::json(&response))
+    // let pagination = PaginationResponse {
+    //     current_page,
+    //     last_page,
+    // };
+    // let response = EventsResponse {
+    //     events: result.events,
+    //     pagination: result.pagination,
+    // };
+    Ok(warp::reply::json(&result))
 }
 
 pub async fn create_event(

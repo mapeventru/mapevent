@@ -1,5 +1,6 @@
 use crate::{logging::logger::Logger, use_cases::interfaces::AbstractUseCase};
 use async_trait::async_trait;
+use chrono::Utc;
 use domain::{
     dto::{commands::user::OptionalUserCreationData, requests::user::UserEditRequest},
     entities::{
@@ -130,6 +131,13 @@ impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger>
         if let Some(new_tg_account) = edit_data.tg_account {
             user.set_tg_account(new_tg_account);
         }
+        // It's actually  hash
+        let (password_hash, password_created) = match edit_data.password_hash {
+            Some(password_hash) => (Some(password_hash), Some(Utc::now())),
+            None => (None, None),
+        };
+        user.set_password_hash(password_hash, password_created);
+
         let edit_result = self.repository.update(&user).await;
         match edit_result {
             Ok(user_id) => {

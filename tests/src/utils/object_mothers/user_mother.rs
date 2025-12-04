@@ -24,6 +24,7 @@ impl<ID: Identifier> UserMother<ID> {
             Some(format!("abc{:#?}@efg.com", id)),
             Some("+7 123-456-7890".to_owned()),
             "@tg_username".to_owned(),
+            None,
         )
     }
     pub fn creation_data(id: ID) -> UserCreationData<ID> {

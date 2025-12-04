@@ -4,20 +4,20 @@ use domain::{
     entities::{
         event::{CoordinateFilterSanitized, Event, EventFilter, EventFilterSanitized},
         identifiers::Identifier,
-        pagination::PaginationRequestSanitized,
+        pagination::{PaginationRequestSanitized, PaginationResponse},
     },
     errors::{ApiError, ErrorHandlingUtils},
     repositories::event_repository::EventRepository,
 };
-// use serde::Serialize;
+use serde::Serialize;
 use std::marker::PhantomData;
 use uuid::Uuid;
 
-// #[derive(Clone, Debug, Serialize)]
-// pub struct SearchEventResult<ID: Identifier> {
-//     pub events: Vec<Event<ID>>,
-//     pub page_size: u64,
-// }
+#[derive(Serialize)]
+pub struct SearchEventsResults<ID: Identifier> {
+    pub events: Vec<Event<ID>>,
+    pub pagination: PaginationResponse,
+}
 
 pub struct SearchEventsUseCase<'a, 'b, ID, R, L>
 where
@@ -46,7 +46,7 @@ where
 }
 
 #[async_trait]
-impl<'a, 'b, ID, R, L> AbstractUseCase<(EventFilter<ID>, f64, u64), Vec<Event<ID>>>
+impl<'a, 'b, ID, R, L> AbstractUseCase<(EventFilter<ID>, f64, u64), SearchEventsResults<ID>>
     for SearchEventsUseCase<'a, 'b, ID, R, L>
 where
     ID: Identifier,
@@ -57,7 +57,7 @@ where
         &self,
         request_id: Uuid,
         (filter, max_distance_km, max_page_size): (EventFilter<ID>, f64, u64),
-    ) -> Result<Vec<Event<ID>>, ApiError> {
+    ) -> Result<SearchEventsResults<ID>, ApiError> {
         self.logger.info(
             request_id,
             &format!("Events search request with filter: {:?}", filter),
@@ -80,7 +80,7 @@ where
                 return Err(ErrorHandlingUtils::client_error(&err_msg, None));
             }
         };
-        // let page_size = pagination_sanitized.get_page_size();
+        let current_page_number = pagination_sanitized.get_current_page();
         let filter_sanitized = EventFilterSanitized {
             datetime_filter: datetime_filter,
             coordinate_filter: sanitized_coordinate_filter,
@@ -90,12 +90,17 @@ where
         };
         let result_events = self.event_repository.search_events(&filter_sanitized).await;
         match result_events {
-            Ok(events) => {
+            Ok((events, last_page_number)) => {
                 self.logger.info(
                     request_id,
                     &format!("Successful search of events: {}", events.len()),
                 );
-                Ok(events)
+                let pagination = PaginationResponse {
+                    current_page: current_page_number,
+                    last_page: last_page_number,
+                };
+                let results = SearchEventsResults { events, pagination };
+                Ok(results)
             }
             Err(e) => {
                 let err_msg = format!("Failed to search events: {}", e);

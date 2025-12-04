@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 #[repr(u16)]
 pub enum StatusCode {
     ClientError = 400,
@@ -8,6 +8,7 @@ pub enum StatusCode {
     Forbidden = 403,
     NotFound = 404,
     InvalidRequestData = 422,
+    TooManyRequests = 429,
     ServerError = 500,
 }
 
@@ -93,6 +94,14 @@ impl ErrorHandlingUtils {
         let forbidden_message = format!("Error: resource not allowed ({})", error_message);
         ApiError {
             code: StatusCode::Forbidden,
+            message: String::from(forbidden_message),
+            error: None,
+        }
+    }
+    pub fn too_many_requests(error_message: &str) -> ApiError {
+        let forbidden_message = format!("Error: too many requests ({})", error_message);
+        ApiError {
+            code: StatusCode::TooManyRequests,
             message: String::from(forbidden_message),
             error: None,
         }

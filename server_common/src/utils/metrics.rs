@@ -1,5 +1,4 @@
 use log::error;
-use log::info;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -109,9 +108,9 @@ pub async fn monitor_load(sampler: Arc<Sampler>) {
     loop {
         let metrics = collect_metrics(&mut sys).await;
         let new_rate = calculate_sample_rate(&sys, &metrics);
-        if new_rate < 100 {
-            info!("sample_rate: {}", new_rate);
-        }
+        // if new_rate < 100 {
+        //     info!("sample_rate: {}", new_rate);
+        // }
         sampler.set_rate(new_rate);
         tokio::time::sleep(Duration::from_secs(5)).await;
     }

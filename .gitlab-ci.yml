@@ -1,36 +1,17 @@
 stages:
-  # - fmt
-  # - lint
   - unit_tests
   - integration_tests
   - e2e_tests
   - report
   - deploy
 
-.rust_only_cache:
+.rust_only_cache:                                                                        
   cache: &rust_cache
     paths:
       - cargo/registry/index/
       - cargo/registry/cache/
       - target/
     policy: pull-push
-
-# fmt_format_job:
-#   stage: fmt
-#   image: registry.gitlab.com/noojee/dat:latest
-#   allow_failure: true
-#   script:
-#     - cargo fmt --all -- --check
-
-# lint_clippy_job:
-#   stage: lint
-#   image: registry.gitlab.com/noojee/dat:latest
-#   allow_failure: true
-#   script:
-#     - cargo clippy --workspace
-#   cache:
-#     <<: *rust_cache
-#     policy: pull
 
 unit_tests_job:
   stage: unit_tests
@@ -101,11 +82,27 @@ e2e_tests_job_on_success:
     - rustc --version
     - cargo --version
     - export CARGO_HOME=$(pwd)/cargo
+    - export TG_BOT_TOKEN=${TG_BOT_TOKEN}
+    - export TG_SERVER=${TG_SERVER}
+    - export BDD_JUNIT_TEST_PATH=${BDD_JUNIT_TEST_PATH}
+    - export BDD_FEATURES_PATH=${BDD_FEATURES_PATH}
+    - export BDD_USER_PASSWORD=${BDD_USER_PASSWORD}
+    - export BDD_UPDATED_USER_PASSWORD=${BDD_UPDATED_USER_PASSWORD}
+    - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
   script:
       - |
         RETURN_CODE=0
-        cargo nextest run --package tests --tests --test-threads 2 --profile ci e2e_tests || RETURN_CODE=$?
-        mv target/nextest/ci/junit.xml target/nextest/ci/junit_e2e.xml
+        
+        # Run E2E tests
+        cargo run --bin bdd --release || RETURN_CODE=$?
+        
+        # Create e2e results directory
+        mkdir -p target/nextest/ci/
+        
+        # Move any generated E2E XML files to results directory
+        find . -name "*_e2e.xml" -exec cp {} target/nextest/ci/ \; 2>/dev/null || true
+        
+        echo "E2E tests completed"
         exit $RETURN_CODE
   cache:
     <<: *rust_cache
@@ -113,7 +110,7 @@ e2e_tests_job_on_success:
   artifacts:
     when: always
     paths:
-      - target/nextest/ci/junit_e2e.xml
+      - target/nextest/ci/
   rules:
     - when: on_success
 
@@ -121,19 +118,16 @@ e2e_tests_job_on_failure:
   stage: e2e_tests
   image: registry.gitlab.com/noojee/dat:latest
   script:
-      - |
-        mkdir -p target/nextest/ci
-        cargo nextest list --package tests --tests e2e_tests --message-format json > target/nextest/ci/skipped.json
-        python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_e2e.xml
-        cat target/nextest/ci/temp_junit_e2e.xml
-        cat target/nextest/ci/junit_e2e.xml
+      - |        
+        python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
+        echo "E2E tests were skipped due to previous stage failure"
         exit 1
   cache:
     <<: *rust_cache
   artifacts:
     when: always
     paths:
-      - target/nextest/ci/junit_e2e.xml
+      - target/nextest/ci/
   rules:
     - when: on_failure
 
@@ -151,20 +145,69 @@ report_job:
   <<: *allure_cache
   before_script:
     - mkdir -p allure-results allure-history allure-report public/allure-report
+    # Install required Python packages if needed
+    # - pip install --quiet 2>/dev/null || true
   script:
     - allure --version
-    - ./tests/merge_junit.py target/nextest/ci/junit_unit.xml target/nextest/ci/junit_integration.xml target/nextest/ci/junit_e2e.xml target/nextest/ci/junit.xml
-    - ./tests/convert_junit.py target/nextest/ci/junit.xml allure-results/junit.xml
-    - cp -r allure-history/ allure-results/history/  || echo "No existing history found"
-    - allure generate allure-results -o allure-report --clean
-    - cp -r allure-report/history/* allure-history/ || echo "No new history to copy"
-    - cp -r allure-report/* public/allure-report/
+    
+    # Handle E2E test results
+    - |
+      echo "=== Processing E2E Test Results ==="
+      
+      if [ -d "target/nextest/ci/" ] && [ "$(ls -A target/nextest/ci/*.xml 2>/dev/null)" ]; then
+        echo "Merging E2E XML files..."
+        python3 tests/merge_e2e_xml.py target/nextest/ci target/nextest/ci/junit_e2e.xml
+      else
+        echo "No E2E results found, creating empty E2E test results"
+        python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
+      fi
+    
+      # Merge all test results
+      python3 tests/merge_junit.py \
+        target/nextest/ci/junit_unit.xml \
+        target/nextest/ci/junit_integration.xml \
+        target/nextest/ci/junit_e2e.xml \
+        target/nextest/ci/junit_merged.xml
+      
+      echo "=== Converting to Allure Format ==="
+      
+      # Convert to Allure format
+      python3 tests/convert_junit.py target/nextest/ci/junit_merged.xml allure-results/junit.xml
+      
+      # Copy history if exists
+      cp -r allure-history/ allure-results/history/ 2>/dev/null || echo "No existing history found"
+      
+      echo "=== Generating Allure Report ==="
+      
+      # Generate Allure report
+      allure generate allure-results -o allure-report --clean
+      
+      # Save history for next run
+      cp -r allure-report/history/* allure-history/ 2>/dev/null || echo "No new history to copy"
+      
+      # Copy to public directory for GitLab Pages
+      cp -r allure-report/* public/allure-report/
+      
+      echo "=== Test Statistics ==="
+      
+      # Print test statistics
+      if [ -f "tests/print_statistics.py" ]; then
+        python3 tests/print_statistics.py target/nextest/ci/junit_merged.xml
+      else
+        # Simple statistics
+        echo "Test report generated successfully"
+        echo "View the report in the artifacts or GitLab Pages"
+      fi
   artifacts:
     when: always
     paths:
       - allure-report/
       - allure-history/
       - public/allure-report/
+      - target/nextest/ci/junit_merged.xml
+      - target/nextest/ci/junit_e2e.xml
+    reports:
+      junit: target/nextest/ci/junit_merged.xml
   rules:
     - when: always
 

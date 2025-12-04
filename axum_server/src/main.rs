@@ -1,47 +1,40 @@
-mod auth;
-mod config;
-mod connection;
-mod jwt;
-mod metrics;
+mod logging_json;
 mod routes;
-mod tg_bot;
 
-use axum::routing::delete;
 use domain::errors::ApiError;
 use domain::errors::StatusCode as DomainStatusCode;
-use hyper::StatusCode;
-use infrastructure::repositories::seaorm::seaorm_subscription_repository::SeaormSubscriptionRepository;
-use routes::auth::*;
-use routes::events::*;
-use routes::locations::*;
-use routes::organizers::*;
-use routes::users::*;
-use routes::users_subscriptions::*;
-
-use auth::AuthService;
-use config::AppConfig;
 use infrastructure::repositories::seaorm::seaorm_organizer_repository::SeaormOrganizerRepository;
+use infrastructure::repositories::seaorm::seaorm_subscription_repository::SeaormSubscriptionRepository;
 use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
 use infrastructure::repositories::seaorm::{
     seaorm_category_repository::SeaormCategoryRepository,
     seaorm_event_repository::SeaormEventRepository,
     seaorm_location_repository::SeaormLocationRepository,
 };
-use jwt::JWTService;
-use routes::*;
-use tg_bot::TelegramOTPService;
+use routes::attach_request_id;
+use routes::auth::*;
+use routes::events::*;
+use routes::locations::*;
+use routes::organizers::*;
+use routes::users::*;
+use routes::users_subscriptions::*;
+use server_common::auth::jwt::JWTService;
+use server_common::auth::service::AuthService;
+use server_common::auth::tg_bot::TelegramOTPService;
+use server_common::utils::config;
+use server_common::utils::connection;
+use server_common::utils::metrics::{self, Sampler};
 
 use arc_swap::ArcSwap;
 use axum::{
     extract::Request,
     middleware::{self},
     response::IntoResponse,
-    routing::patch,
-    routing::{get, post},
+    routing::{delete, get, patch, post},
     Router,
 };
+use hyper::StatusCode;
 use log::warn;
-use metrics::Sampler;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -49,13 +42,13 @@ use tokio::sync::RwLock;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::{services::ServeDir, trace::TraceLayer};
 use tracing::debug;
-use tracing_subscriber::{filter, layer::SubscriberExt, reload, util::SubscriberInitExt};
+use tracing_subscriber::{filter, fmt, layer::SubscriberExt, reload, util::SubscriberInitExt};
 use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct AppState {
     pub sampler: Arc<Sampler>,
-    pub config: Arc<ArcSwap<AppConfig>>,
+    pub config: Arc<ArcSwap<config::AppConfig>>,
     pub event_repository: Arc<RwLock<SeaormEventRepository>>,
     pub user_repository: Arc<RwLock<SeaormUserRepository>>,
     pub subscription_repository: Arc<RwLock<SeaormSubscriptionRepository>>,
@@ -79,6 +72,7 @@ impl IntoResponse for AppError {
             DomainStatusCode::InvalidRequestData => {
                 (StatusCode::UNPROCESSABLE_ENTITY, error_message)
             }
+            DomainStatusCode::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, error_message),
             DomainStatusCode::ServerError => (StatusCode::INTERNAL_SERVER_ERROR, error_message),
         };
         (status, error_message).into_response()
@@ -91,11 +85,14 @@ async fn main() {
     let config_path_raw = std::env::var("CONFIG_PATH").unwrap();
     let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
     let tg_server = std::env::var("TG_SERVER").unwrap();
+    let is_read_only = std::env::var("READ_ONLY").unwrap().to_lowercase() == "true";
+    let port = std::env::var("PORT").unwrap();
     let config_path = PathBuf::from_str(&config_path_raw).unwrap();
     let initial_config = Arc::new(config::load_config(&config_path).await.unwrap());
     let config = Arc::new(ArcSwap::from(initial_config));
 
-    let fmt_layer = tracing_subscriber::fmt::layer()
+    let fmt_layer = fmt::layer()
+        .json()
         .with_target(false)
         .with_level(true)
         .pretty();
@@ -153,74 +150,62 @@ async fn main() {
         }
     });
 
-    let trace_layer = TraceLayer::new_for_http()
-        .make_span_with(|req: &Request| {
-            let request_id = req.extensions().get::<Uuid>().unwrap();
-            tracing::info_span!(
-                "request",
-                request_id = %request_id,
-                method = %req.method(),
-                uri = %req.uri(),
-            )
-        })
-        .on_request(|request: &axum::http::Request<_>, _span: &tracing::Span| {
-            let ip = request
-                .headers()
-                .get("x-forwarded-for")
-                .and_then(|v| v.to_str().ok())
-                .or_else(|| {
-                    request
-                        .headers()
-                        .get("x-real-ip")
-                        .and_then(|v| v.to_str().ok())
-                })
-                .unwrap_or("unknown");
-
-            tracing::info!("Request from IP: {}", ip);
-        })
-        .on_response(
-            |response: &axum::http::Response<_>,
-             latency: std::time::Duration,
-             _span: &tracing::Span| {
-                tracing::info!(
-                    "Response generated (status: {}) in {:?}",
-                    response.status(),
-                    latency
-                );
-            },
+    let trace_layer = TraceLayer::new_for_http().make_span_with(|req: &Request| {
+        let request_id = req.extensions().get::<Uuid>().unwrap();
+        tracing::info_span!(
+            "request",
+            request_id = %request_id,
+            method = %req.method(),
+            uri = %req.uri(),
         )
-        .on_failure(
-            |error: tower_http::classify::ServerErrorsFailureClass,
-             latency: std::time::Duration,
-             _span: &tracing::Span| {
-                match error {
-                    tower_http::classify::ServerErrorsFailureClass::StatusCode(status) => {
-                        tracing::error!("Server error: {}", status);
-                    }
-                    tower_http::classify::ServerErrorsFailureClass::Error(err) => {
-                        tracing::error!("Handler error: {:?}", err);
-                    }
-                }
-                tracing::error!("Failed after {:?}", latency);
-            },
-        );
+    });
+    // .on_request(|request: &axum::http::Request<_>, _span: &tracing::Span| {
+    //     let ip = request
+    //         .headers()
+    //         .get("x-forwarded-for")
+    //         .and_then(|v| v.to_str().ok())
+    //         .or_else(|| {
+    //             request
+    //                 .headers()
+    //                 .get("x-real-ip")
+    //                 .and_then(|v| v.to_str().ok())
+    //         })
+    //         .unwrap_or("unknown");
+    //     tracing::info!("Request from IP: {}", ip);
+    // })
+    // .on_response(
+    //     |response: &axum::http::Response<_>,
+    //      latency: std::time::Duration,
+    //      _span: &tracing::Span| {
+    //         tracing::info!(
+    //             "Response generated (status: {}) in {:?}",
+    //             response.status(),
+    //             latency
+    //         );
+    //     },
+    // )
+    // .on_failure(
+    //     |error: tower_http::classify::ServerErrorsFailureClass,
+    //      latency: std::time::Duration,
+    //      _span: &tracing::Span| {
+    //         match error {
+    //             tower_http::classify::ServerErrorsFailureClass::StatusCode(status) => {
+    //                 tracing::error!("Server error: {}", status);
+    //             }
+    //             tower_http::classify::ServerErrorsFailureClass::Error(err) => {
+    //                 tracing::error!("Handler error: {:?}", err);
+    //             }
+    //         }
+    //         tracing::error!("Failed after {:?}", latency);
+    //     },
+    // );
 
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let app = Router::new()
-        // ###---AUTH---###
-        .route("/api/v1/register", post(request_otp))
-        .route("/api/v1/login", post(login))
-        .route(
-            "/api/v1/protected",
-            get(protected_route).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
+    let read_only_routes = Router::new()
         // ###---USERS---###
         .route(
             "/api/v1/users/{user_id}",
@@ -229,110 +214,120 @@ async fn main() {
                 auth_middleware,
             )),
         )
-        .route(
-            "/api/v1/users/{user_id}",
-            delete(delete_user).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
-        .route(
-            "/api/v1/users/{user_id}",
-            patch(edit_user).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
         // ###---USERS' SUBSCRIPTIONS---###
         .route(
-            "/api/v1/users/{user_id}/subscriptions",
-            post(create_subscription).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
-        .route(
-            "/api/v1/users/{user_id}/subscriptions",
-            get(search_subscriptions).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
-        // .route(
-        //     "/api/v1/users/{user_id}/subscriptions/{sub_id}",
-        //     get(find_subscription).layer(middleware::from_fn_with_state(
-        //         state.clone(),
-        //         auth_middleware,
-        //     )),
-        // )
-        .route(
-            "/api/v1/users/{user_id}/subscriptions/{sub_id}",
-            delete(delete_subscription).layer(middleware::from_fn_with_state(
+            "/api/v1/users/subscriptions/search",
+            post(search_subscriptions).layer(middleware::from_fn_with_state(
                 state.clone(),
                 auth_middleware,
             )),
         )
         // ###---ORGANIZERS---###
-        .route(
-            "/api/v1/organizers",
-            post(create_organizer).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
         .route("/api/v1/organizers/search", post(search_organizers))
         .route(
             "/api/v1/organizers/{organizer_id}",
             get(find_organizer_by_id),
         )
         // ###---LOCATIONS---###
-        .route(
-            "/api/v1/locations",
-            post(create_location).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
         .route("/api/v1/locations/search", post(search_locations))
         .route("/api/v1/locations/{location_id}", get(find_location_by_id))
         // ###---EVENTS---###
-        .route(
-            "/api/v1/events",
-            post(create_event).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
-        .route(
-            "/api/v1/events/{event_id}",
-            patch(edit_event).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
         .route("/api/v1/events/{event_id}", get(find_event))
-        .route(
-            "/api/v1/events/{event_id}",
-            delete(delete_event).layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth_middleware,
-            )),
-        )
         .route("/api/v1/events/search", post(search_events))
         .route("/api/v1/events/{event_id}/image", get(serve_event_image))
-        .route("/api/v1/events/categories", get(get_categories))
-        // ###---SYSTEM + INDEX.HTML---###
-        .layer(trace_layer)
-        .layer(middleware::from_fn_with_state(
-            state.clone(),
-            attach_request_id,
-        ))
-        .layer(cors)
-        .fallback_service(
-            ServeDir::new("/root/dist").not_found_service(ServeDir::new("/root/dist/index.html")),
-        )
-        .with_state(state);
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
+        .route("/api/v1/events/categories", get(get_categories));
+
+    let app = match is_read_only {
+        true => read_only_routes,
+        false => read_only_routes
+            // ###---AUTH---###
+            .route("/api/v1/register", post(request_otp))
+            .route("/api/v1/verify-otp", post(verify_otp))
+            .route("/api/v1/verify-password", post(verify_password))
+            // ###---USERS---###
+            .route(
+                "/api/v1/users/{user_id}",
+                delete(delete_user).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            .route(
+                "/api/v1/users/{user_id}",
+                patch(edit_user).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            // ###---USERS' SUBSCRIPTIONS---###
+            .route(
+                "/api/v1/users/{user_id}/subscriptions",
+                post(create_subscription).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            .route(
+                "/api/v1/users/{user_id}/subscriptions/{sub_id}",
+                delete(delete_subscription).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            // ###---ORGANIZERS---###
+            .route(
+                "/api/v1/organizers",
+                post(create_organizer).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            // ###---LOCATIONS---###
+            .route(
+                "/api/v1/locations",
+                post(create_location).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            // ###---EVENTS---###
+            .route(
+                "/api/v1/events",
+                post(create_event).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            .route(
+                "/api/v1/events/{event_id}",
+                patch(edit_event).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            )
+            .route(
+                "/api/v1/events/{event_id}",
+                delete(delete_event).layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    auth_middleware,
+                )),
+            ),
+    }
+    // ###---SYSTEM + INDEX.HTML---###
+    .layer(trace_layer)
+    .layer(middleware::from_fn_with_state(
+        state.clone(),
+        attach_request_id,
+    ))
+    .layer(cors)
+    .fallback_service(
+        ServeDir::new("/root/dist").not_found_service(ServeDir::new("/root/dist/index.html")),
+    )
+    .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", port))
+        .await
+        .unwrap();
     debug!("listening on {}", listener.local_addr().unwrap());
     axum::serve(listener, app).await.unwrap();
 }

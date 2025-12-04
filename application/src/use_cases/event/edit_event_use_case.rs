@@ -141,9 +141,13 @@ where
             }
         };
         if user_role < UserRole::Moderator && user_id != *event.get_user_id() {
-            let err_msg = "Failed to edit event: nor moderator nor creator";
-            self.logger.warn(request_id, err_msg);
-            return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+            let err_msg = format!(
+                "Failed to edit event: nor moderator nor creator: {:?}, {:?}",
+                user_id,
+                *event.get_user_id()
+            );
+            self.logger.warn(request_id, err_msg.as_str());
+            return Err(ErrorHandlingUtils::forbidden_error(err_msg.as_str()));
         }
         if let Some(new_title) = edit_data.title {
             event.set_title(new_title);

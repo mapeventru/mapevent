@@ -7,6 +7,8 @@ pub struct UserCreationRequest {
     pub email: Option<String>,
     pub phone: Option<String>,
     pub tg_account: String,
+    pub password: Option<String>,
+    // pub password_created: Option<String>,
 }
 
 impl UserCreationRequest {
@@ -16,6 +18,8 @@ impl UserCreationRequest {
         email: Option<String>,
         phone: Option<String>,
         tg_account: String,
+        password: Option<String>,
+        // password_created: Option<String>,
     ) -> Self {
         Self {
             last_name,
@@ -23,6 +27,8 @@ impl UserCreationRequest {
             email,
             phone,
             tg_account,
+            password,
+            // password_created,
         }
     }
 }
@@ -36,4 +42,6 @@ pub struct UserEditRequest {
     pub email: Option<String>,
     pub phone: Option<String>,
     pub tg_account: Option<String>,
+    pub password: Option<String>,
+    // pub password_created: Option<String>,
 }

@@ -1,6 +1,7 @@
 use application::logging::logger::Logger;
 use uuid::Uuid;
 
+#[derive(Debug)]
 pub struct MockLogger;
 
 impl Logger for MockLogger {

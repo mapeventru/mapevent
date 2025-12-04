@@ -7,6 +7,7 @@ edition = "2021"
 domain = { path = "../domain" }
 application = { path = "../application" }
 infrastructure = { path = "../infrastructure" }
+server_common = { path = "../server_common" }
 anyhow.workspace = true
 tokio.workspace = true
 serde.workspace = true
@@ -17,17 +18,18 @@ dotenv.workspace = true
 # pretty_env_logger.workspace = true
 uuid.workspace = true
 arc-swap = "1.6"
+tower = "0.5.2"
 # notify = { version = "8.0" }
 # # reqwest = { version = "0.12.15", features = ["json"] }
 # reqwest = { version = "0.12", features = ["json"] }
 # # axum = { version = "0.8.4", features = ["macros"] }
 # # tokio-util = { version = "0.7.15", features = ["io"] }
-# # tower-http = { version = "0.6.2", features = ["fs", "trace", "cors"] }
+tower-http = { version = "0.6.2", features = ["fs", "trace", "cors"] }
 tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
 tracing = "0.1"
 # # tracing-log = "0.2.0"
 hyper = "1.6.0"
-rand = "0.9.1"
+rand.workspace = true
 sysinfo = "0.35.1"
 procfs = "0.17"
 jsonwebtoken = "9.3.1"

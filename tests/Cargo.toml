@@ -7,7 +7,7 @@ edition = "2021"
 domain = { path = "../domain" }
 application = { path = "../application" }
 infrastructure = { path = "../infrastructure" }
-axum_server = { path = "../axum_server" }
+server_common = { path = "../server_common" }
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -21,7 +21,7 @@ uuid.workspace = true
 # testcontainers-modules = { version = "0.11.6", features = ["postgres"] }
 lazy_static = "1.5.0"
 fake = { version = "4", features = ["derive"] }
-rand = "^0.9"
+rand.workspace = true
 rand_distr = "0.5.1"
 mockall.workspace = true
 regex = "1.0"
