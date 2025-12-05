@@ -138,11 +138,12 @@ e2e_tests_job:
       if [[ -f "integration_status.txt" && $(cat "integration_status.txt") == "0" ]]; then
         mkdir -p e2e_temp
         
+        echo "BDD_JUNIT_TEST_PATH: $BDD_JUNIT_TEST_PATH"
         echo "running e2e tests"
         RETURN_CODE=0
         cargo run --bin bdd --release || RETURN_CODE=$?
         
-        find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} e2e_temp/ \;
+        # find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} e2e_temp/ \;
         
         if [ -d "e2e_temp" ] && [ "$(ls -A e2e_temp/*_e2e.xml)" ]; then
           python3 tests/merge_e2e_xml.py e2e_temp junit_e2e.xml
@@ -152,15 +153,13 @@ e2e_tests_job:
         fi
         
         rm -rf e2e_temp
-        
-        exit $RETURN_CODE
       else
         RETURN_CODE=1
         echo "previous tests failed, creating skipped e2e tests report"
         python3 tests/create_skipped_e2e.py ./bdd/src/features junit_e2e.xml
         echo "created skipped e2e tests report"
-        echo "$RETURN_CODE" > e2e_status.txt
       fi
+      echo "$RETURN_CODE" > e2e_status.txt
       echo "e2e_status.txt:"
       cat e2e_status.txt
       exit $RETURN_CODE
