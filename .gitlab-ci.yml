@@ -223,8 +223,6 @@ report_job:
       cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
       
       echo "report generation complete"
-  dependencies:
-    - build_job
   artifacts:
     when: always
     paths:
