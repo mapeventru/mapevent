@@ -2,6 +2,7 @@ use super::identifiers::{Identifier, UserID};
 use crate::entities::email::Email;
 use crate::entities::phone::Phone;
 use crate::entities::tg_account::TgAccount;
+use crate::errors::{ApiError, StatusCode};
 use crate::validators::user_name_validator::is_valid_name;
 use crate::{dto::commands::user::UserCreationData, entities::password_hash::PasswordHash};
 use chrono::{DateTime, Utc};
@@ -59,17 +60,18 @@ impl UserRole {
 }
 
 impl FromStr for UserRole {
-    type Err = UserRoleConversionError;
+    type Err = ApiError;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    fn from_str(s: &str) -> Result<Self, ApiError> {
         match s.to_lowercase().as_str() {
             "default" => Ok(Self::Default),
             "ad_agent" => Ok(Self::AdAgent),
             "moderator" => Ok(Self::Moderator),
-            _ => Err(UserRoleConversionError::new(&format!(
-                "incorrect role_name: '{}'",
-                s
-            ))),
+            _ => Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect role_name: {}", s),
+                error: None,
+            }),
         }
     }
 }
@@ -103,12 +105,13 @@ impl Display for UserRoleConversionError {
 pub struct FirstName(pub String);
 
 impl FirstName {
-    pub fn new(name: &str) -> Result<Self, FirstNameCreationError> {
+    pub fn new(name: &str) -> Result<Self, ApiError> {
         if !is_valid_name(name) {
-            return Err(FirstNameCreationError::new(&format!(
-                "Incorrect first name: '{}'",
-                name
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect first name: {}", name),
+                error: None,
+            });
         }
         Ok(Self(name.to_owned()))
     }
@@ -149,12 +152,13 @@ impl Display for FirstNameCreationError {
 pub struct LastName(pub String);
 
 impl LastName {
-    pub fn new(name: &str) -> Result<Self, LastNameCreationError> {
+    pub fn new(name: &str) -> Result<Self, ApiError> {
         if !is_valid_name(name) {
-            return Err(LastNameCreationError::new(&format!(
-                "Incorrect last name: '{}'",
-                name
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect last name: {}", name),
+                error: None,
+            });
         }
         Ok(Self(name.to_owned()))
     }

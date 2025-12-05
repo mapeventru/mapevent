@@ -2,11 +2,13 @@ use super::coordinates::Coordinates;
 use super::identifiers::{CategoryID, EventID, Identifier, LocationID, OrganizerID, UserID};
 use crate::dto::commands::event::EventCreationData;
 use crate::entities::pagination::{PaginationRequest, PaginationRequestSanitized};
+use crate::errors::{ApiError, StatusCode};
 use chrono::{DateTime, Utc};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fmt::{Debug, Display, Error, Formatter};
+use std::str::FromStr;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct DateTimeFilter {
@@ -95,17 +97,27 @@ impl EventStatus {
         };
         Ok(status)
     }
-    pub fn from_string(value: &str) -> Result<Self, String> {
-        let lowercased = value.to_lowercase();
+    pub fn to_int(&self) -> i32 {
+        *self as i32
+    }
+}
+
+impl FromStr for EventStatus {
+    type Err = ApiError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let lowercased = s.to_lowercase();
         let status = match lowercased.as_str() {
             "on_moderation" => EventStatus::OnModeration,
             "published" => EventStatus::Published,
-            _ => return Err(format!("Can't convert '{}' to EventStatus", value)),
+            _ => {
+                return Err(ApiError {
+                    code: StatusCode::InvalidRequestData,
+                    message: format!("Can't convert '{}' to EventStatus", s),
+                    error: None,
+                })
+            }
         };
         Ok(status)
-    }
-    pub fn to_int(&self) -> i32 {
-        *self as i32
     }
 }
 

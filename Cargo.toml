@@ -5,11 +5,9 @@ members = [
     "application",
     "infrastructure",
     "axum_server",
-    # "warp_server",
     "tests",
     "bdd",
     "server_common",
-    # "tech_ui",
 ]
 
 [workspace.dependencies]

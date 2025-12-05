@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, FixedOffset, Utc};
 use optional_struct::optional_struct;
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -20,7 +20,6 @@ pub struct EventCreationData<ID: Identifier> {
     pub title: String,
     pub description: String,
     pub status: EventStatus,
-    // pub user_id: UserID<ID>,
     pub location_id: LocationID<ID>,
     pub organizer_id: OrganizerID<ID>,
     pub category_ids: HashSet<CategoryID<ID>>,
@@ -30,66 +29,53 @@ pub struct EventCreationData<ID: Identifier> {
     pub image_path: String,
 }
 
+fn parse_datetime(datetime: &str, msg: &str) -> Result<DateTime<FixedOffset>, ApiError> {
+    DateTime::parse_from_rfc3339(datetime).map_err(|e| {
+        let err_msg = format!("{}: {}, err: {}", msg, datetime, e);
+        ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
+    })
+}
+
+fn check_datetime_asc_ordered(
+    start_datetime: DateTime<Utc>,
+    end_datetime: DateTime<Utc>,
+) -> Result<(), ApiError> {
+    if start_datetime >= end_datetime {
+        let err_msg = format!(
+            "start_datetime: {} can't be after or at the same time as end_datetime: {}",
+            start_datetime, end_datetime
+        );
+        return Err(ErrorHandlingUtils::client_error(&err_msg, None));
+    }
+    Ok(())
+}
+
 impl<ID: Identifier> EventCreationData<ID> {
     pub fn from_request(request: EventCreationRequest) -> Result<Self, ApiError> {
-        // let user_id = UserID::from_str(&request.user_id).map_err(|e| {
-        //     let err_msg = format!("'{}'", e.message);
-        //     ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        // })?;
-        let location_id = LocationID::from_str(&request.location_id).map_err(|e| {
-            let err_msg = format!("'{}'", e.message);
-            ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        })?;
-        let organizer_id = OrganizerID::from_str(&request.organizer_id).map_err(|e| {
-            let err_msg = format!("'{}'", e.message);
-            ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        })?;
+        let location_id = LocationID::from_str(&request.location_id)?;
+        let organizer_id = OrganizerID::from_str(&request.organizer_id)?;
         let mut category_ids = HashSet::<CategoryID<ID>>::new();
         for category_str in request.category_ids.iter() {
-            let category_id = CategoryID::from_str(category_str).map_err(|e| {
-                let err_msg = format!("'{}'", e.message);
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?;
+            let category_id = CategoryID::from_str(category_str)?;
             category_ids.insert(category_id);
         }
-        let raw_latitude = request.latitude;
-        let raw_longitude = request.longitude;
-        let latitude = Latitude::new(raw_latitude).map_err(|e| {
-            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
-        })?;
-        let longitude = Longitude::new(raw_longitude).map_err(|e| {
-            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
-        })?;
+        let latitude = Latitude::new(request.latitude)?;
+        let longitude = Longitude::new(request.longitude)?;
         let coordinates = Coordinates::new(latitude, longitude);
-        let start_datetime = DateTime::parse_from_rfc3339(&request.start_datetime)
-            .map_err(|e| {
-                let err_msg = format!(
-                    "start_datetime format (should be rfc3339): {}, err: {}",
-                    request.start_datetime, e
-                );
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?
-            .to_utc();
-        let end_datetime = DateTime::parse_from_rfc3339(&request.end_datetime)
-            .map_err(|e| {
-                let err_msg = format!(
-                    "incorrect end_datetime format (should be rfc3339): {}, err: {}",
-                    request.end_datetime, e
-                );
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?
-            .to_utc();
-        if start_datetime > end_datetime {
-            let err_msg = format!(
-                "start_datetime: {} can't be after end_datetime: {}",
-                request.start_datetime, request.end_datetime
-            );
-            return Err(ErrorHandlingUtils::client_error(&err_msg, None));
-        }
+        let start_datetime = parse_datetime(
+            &request.start_datetime,
+            "incorrect start_datetime format (should be rfc3339)",
+        )?
+        .to_utc();
+        let end_datetime = parse_datetime(
+            &request.end_datetime,
+            "incorrect end_datetime format (should be rfc3339)",
+        )?
+        .to_utc();
+        check_datetime_asc_ordered(start_datetime, end_datetime)?;
         Self::new(
             request.title,
             request.description,
-            // user_id,
             location_id,
             organizer_id,
             category_ids,
@@ -104,7 +90,6 @@ impl<ID: Identifier> EventCreationData<ID> {
     pub fn new(
         title: String,
         description: String,
-        // user_id: UserID<ID>,
         location_id: LocationID<ID>,
         organizer_id: OrganizerID<ID>,
         category_ids: HashSet<CategoryID<ID>>,
@@ -129,7 +114,6 @@ impl<ID: Identifier> EventCreationData<ID> {
             title,
             description,
             status: EventStatus::OnModeration,
-            // user_id,
             location_id,
             organizer_id,
             category_ids,
@@ -146,36 +130,19 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
         request: EventEditRequest,
     ) -> Result<OptionalEventCreationData<ID>, ApiError> {
         let status = if let Some(request_status) = &request.status {
-            Some(EventStatus::from_string(request_status).map_err(|err_msg| {
-                ErrorHandlingUtils::invalid_request_data_format(&err_msg, None)
-            })?)
+            Some(EventStatus::from_str(request_status)?)
         } else {
             None
         };
 
-        // let user_id = if let Some(request_user_id) = &request.user_id {
-        //     Some(UserID::from_str(request_user_id).map_err(|e| {
-        //         let err_msg = format!("'{}'", e.message);
-        //         ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-        //     })?)
-        // } else {
-        //     None
-        // };
-
         let location_id = if let Some(request_location_id) = &request.location_id {
-            Some(LocationID::from_str(request_location_id).map_err(|e| {
-                let err_msg = format!("'{}'", e.message);
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?)
+            Some(LocationID::from_str(request_location_id)?)
         } else {
             None
         };
 
         let organizer_id = if let Some(request_organizer_id) = &request.organizer_id {
-            Some(OrganizerID::from_str(request_organizer_id).map_err(|e| {
-                let err_msg = format!("'{}'", e.message);
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?)
+            Some(OrganizerID::from_str(request_organizer_id)?)
         } else {
             None
         };
@@ -183,10 +150,7 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
         let category_ids = if let Some(request_category_ids) = &request.category_ids {
             let mut category_ids = HashSet::<CategoryID<ID>>::new();
             for category_str in request_category_ids.iter() {
-                let category_id = CategoryID::from_str(category_str).map_err(|e| {
-                    let err_msg = format!("'{}'", e.message);
-                    ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-                })?;
+                let category_id = CategoryID::from_str(category_str)?;
                 category_ids.insert(category_id);
             }
             Some(category_ids)
@@ -194,32 +158,14 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
             None
         };
 
-        let latitude = if let Some(request_latitude) = &request.latitude {
-            let raw_latitude = request_latitude.parse::<f64>().map_err(|e| {
-                let err_msg = format!(
-                    "failed to parse coordinates (latitude: '{}')",
-                    request_latitude
-                );
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?;
-            Some(Latitude::new(raw_latitude).map_err(|e| {
-                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
-            })?)
+        let latitude = if let Some(request_latitude) = request.latitude {
+            Some(Latitude::new(request_latitude)?)
         } else {
             None
         };
 
-        let longitude = if let Some(request_longitude) = &request.longitude {
-            let raw_longitude = request_longitude.parse::<f64>().map_err(|e| {
-                let err_msg = format!(
-                    "failed to parse coordinates (longitude: '{}')",
-                    request_longitude
-                );
-                ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-            })?;
-            Some(Longitude::new(raw_longitude).map_err(|e| {
-                ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
-            })?)
+        let longitude = if let Some(request_longitude) = request.longitude {
+            Some(Longitude::new(request_longitude)?)
         } else {
             None
         };
@@ -232,15 +178,11 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
 
         let start_datetime = if let Some(request_start_datetime) = &request.start_datetime {
             Some(
-                DateTime::parse_from_rfc3339(request_start_datetime)
-                    .map_err(|e| {
-                        let err_msg = format!(
-                            "start_datetime format (should be rfc3339): {}, err: {}",
-                            request_start_datetime, e
-                        );
-                        ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-                    })?
-                    .to_utc(),
+                parse_datetime(
+                    request_start_datetime,
+                    "incorrect start_datetime format (should be rfc3339)",
+                )?
+                .to_utc(),
             )
         } else {
             None
@@ -248,35 +190,24 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
 
         let end_datetime = if let Some(request_end_datetime) = &request.end_datetime {
             Some(
-                DateTime::parse_from_rfc3339(request_end_datetime)
-                    .map_err(|e| {
-                        let err_msg = format!(
-                            "incorrect end_datetime format (should be rfc3339): {}, err: {}",
-                            request_end_datetime, e
-                        );
-                        ErrorHandlingUtils::client_error(&err_msg, Some(Box::new(e)))
-                    })?
-                    .to_utc(),
+                parse_datetime(
+                    request_end_datetime,
+                    "incorrect end_datetime format (should be rfc3339)",
+                )?
+                .to_utc(),
             )
         } else {
             None
         };
 
         if let (Some(start_datetime), Some(end_datetime)) = (start_datetime, end_datetime) {
-            if start_datetime > end_datetime {
-                let err_msg = format!(
-                    "start_datetime: {} can't be after end_datetime: {}",
-                    start_datetime, end_datetime
-                );
-                return Err(ErrorHandlingUtils::client_error(&err_msg, None));
-            }
+            check_datetime_asc_ordered(start_datetime, end_datetime)?;
         };
 
         Ok(OptionalEventCreationData {
             title: request.title,
             description: request.description,
             status,
-            // user_id,
             location_id,
             organizer_id,
             category_ids,
@@ -286,44 +217,4 @@ impl<ID: Identifier> OptionalEventCreationData<ID> {
             image_path: request.image_path,
         })
     }
-
-    // #[allow(clippy::too_many_arguments)]
-    // pub fn new(
-    //     title: String,
-    //     description: String,
-    //     user_id: UserID<ID>,
-    //     location_id: LocationID<ID>,
-    //     organizer_id: OrganizerID<ID>,
-    //     category_ids: HashSet<CategoryID<ID>>,
-    //     coordinates: Coordinates,
-    //     start_datetime: DateTime<Utc>,
-    //     end_datetime: DateTime<Utc>,
-    //     image_path: String,
-    // ) -> Result<OptionalEventCreationData, ApiError> {
-    //     if title.is_empty() {
-    //         let err_msg = "title must not be empty";
-    //         return Err(ErrorHandlingUtils::client_error(err_msg, None));
-    //     }
-    //     if description.is_empty() {
-    //         let err_msg = "description must not be empty";
-    //         return Err(ErrorHandlingUtils::client_error(err_msg, None));
-    //     }
-    //     if image_path.is_empty() {
-    //         let err_msg = "path to image must not be empty";
-    //         return Err(ErrorHandlingUtils::client_error(err_msg, None));
-    //     }
-    //     Ok(OptionalEventCreationData {
-    //         title,
-    //         description,
-    //         status: EventStatus::OnModeration,
-    //         user_id,
-    //         location_id,
-    //         organizer_id,
-    //         category_ids,
-    //         coordinates,
-    //         start_datetime,
-    //         end_datetime,
-    //         image_path,
-    //     })
-    // }
 }

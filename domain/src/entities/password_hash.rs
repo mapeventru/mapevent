@@ -1,6 +1,9 @@
 use serde::Serialize;
 
-use crate::validators::password_validator::is_valid_password;
+use crate::{
+    errors::{ApiError, StatusCode},
+    validators::password_validator::is_valid_password,
+};
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHasher, SaltString},
     Argon2,
@@ -11,12 +14,13 @@ use std::fmt::{Display, Error, Formatter};
 pub struct PasswordHash(pub String);
 
 impl PasswordHash {
-    pub fn new(raw_password: &str) -> Result<Self, PasswordHashCreationError> {
+    pub fn new(raw_password: &str) -> Result<Self, ApiError> {
         if !is_valid_password(raw_password) {
-            return Err(PasswordHashCreationError::new(&format!(
-                "Incorrect password: '{}'",
-                raw_password
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect password: {}", raw_password),
+                error: None,
+            });
         }
 
         let salt = SaltString::generate(&mut OsRng);
@@ -25,8 +29,11 @@ impl PasswordHash {
         let password_hash = match argon2.hash_password(raw_password.as_bytes(), &salt) {
             Ok(hash) => hash.to_string(),
             Err(_) => {
-                let error_message = "password hashing error";
-                return Err(PasswordHashCreationError::new(error_message));
+                return Err(ApiError {
+                    code: StatusCode::ServerError,
+                    message: "Password hashing error".to_owned(),
+                    error: None,
+                });
             }
         };
 

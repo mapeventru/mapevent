@@ -2,16 +2,19 @@ use haversine;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Error, Formatter};
 
+use crate::errors::{ApiError, StatusCode};
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Latitude(pub f64);
 
 impl Latitude {
-    pub fn new(raw_latitude: f64) -> Result<Self, LatitudeCreationError> {
+    pub fn new(raw_latitude: f64) -> Result<Self, ApiError> {
         if f64::abs(raw_latitude) > 90.0 {
-            return Err(LatitudeCreationError::new(&format!(
-                "Incorrect latitude: {}",
-                raw_latitude
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Failed to parse latitude: '{}'", raw_latitude),
+                error: None,
+            });
         }
         Ok(Self(raw_latitude))
     }
@@ -46,12 +49,13 @@ impl Display for LatitudeCreationError {
 pub struct Longitude(pub f64);
 
 impl Longitude {
-    pub fn new(raw_longitude: f64) -> Result<Self, LongitudeCreationError> {
+    pub fn new(raw_longitude: f64) -> Result<Self, ApiError> {
         if f64::abs(raw_longitude) > 180.0 {
-            return Err(LongitudeCreationError::new(&format!(
-                "Incorrect Longitude: {}",
-                raw_longitude
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Failed to parse longitude: '{}'", raw_longitude),
+                error: None,
+            });
         }
         Ok(Self(raw_longitude))
     }
