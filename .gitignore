@@ -22,3 +22,4 @@ monitoring
 docker-compose-axum-*
 docker-compose-axum2*
 *env*/
+__pycache__/

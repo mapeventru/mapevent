@@ -35,5 +35,5 @@ chrono.workspace = true
 teloxide = "0.17"
 argon2.workspace = true
 
-[patch.crates-io]
-hyper-util = "0.1.17"
+# [patch.crates-io]
+# hyper-util = "0.1.17"

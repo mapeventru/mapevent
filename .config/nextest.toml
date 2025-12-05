@@ -1,22 +1,5 @@
 [profile.ci]
-# Do not cancel the test run on the first failure.
 fail-fast = false
 
-[profile.ci.junit] # this can be some other profile, too
+[profile.ci.junit]
 path = "junit.xml"
-
-# [[test-groups]]
-# name = "cucumber"
-# # Match by binary name if you have a separate cucumber binary
-# # filter = 'binary(cucumber)'
-# # Or match by test name pattern
-# filter = 'package(tests) & test(/^bdd_tests::/)'
-
-# [[profile.default.overrides]]
-# matcher = "test-group:cucumber"
-# test-threads = 1                # Run cucumber tests sequentially
-
-
-[[profile.default.overrides]]
-filter = 'package(tests) & test(/bdd_tests/)'
-test-threads = 1

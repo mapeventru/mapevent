@@ -5,7 +5,7 @@ stages:
   - report
   - deploy
 
-.rust_only_cache:                                                                        
+.rust_only_cache:
   cache: &rust_cache
     paths:
       - cargo/registry/index/
@@ -13,6 +13,14 @@ stages:
       - target/
     policy: pull-push
 
+.allure_cache: &allure_cache
+  cache:
+    key: allure-history
+    paths:
+      - allure-history/
+    policy: pull-push
+
+# Unit tests - always run
 unit_tests_job:
   stage: unit_tests
   image: registry.gitlab.com/noojee/dat:latest
@@ -22,9 +30,22 @@ unit_tests_job:
     - export CARGO_HOME=$(pwd)/cargo
   script:
     - |
+      # Create results directory
+      mkdir -p target/nextest/ci
+      
+      # Run unit tests
+      echo "Running unit tests..."
       RETURN_CODE=0
-      cargo nextest run --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
-      mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
+      cargo nextest run --release --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
+      
+      # Save results
+      if [ -f "target/nextest/ci/junit.xml" ]; then
+        mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
+        echo "Saved unit tests to target/nextest/ci/junit_unit.xml"
+      else
+        echo "Warning: No unit test results found"
+      fi
+      
       exit $RETURN_CODE
   cache:
     <<: *rust_cache
@@ -35,7 +56,8 @@ unit_tests_job:
   rules:
     - when: always
 
-integration_tests_job_on_success:
+# Integration tests - run actual tests on success, create skipped report on failure
+integration_tests_on_success:
   stage: integration_tests
   image: registry.gitlab.com/noojee/dat:latest
   before_script:
@@ -43,11 +65,22 @@ integration_tests_job_on_success:
     - cargo --version
     - export CARGO_HOME=$(pwd)/cargo
   script:
-      - |
-        RETURN_CODE=0
-        cargo nextest run --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
+    - |
+      # Create results directory
+      mkdir -p target/nextest/ci
+      
+      echo "Running integration tests (unit tests passed)..."
+      RETURN_CODE=0
+      cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
+      
+      if [ -f "target/nextest/ci/junit.xml" ]; then
         mv target/nextest/ci/junit.xml target/nextest/ci/junit_integration.xml
-        exit $RETURN_CODE
+        echo "Saved integration tests to target/nextest/ci/junit_integration.xml"
+      else
+        echo "Warning: No integration test results found"
+      fi
+      
+      exit $RETURN_CODE
   cache:
     <<: *rust_cache
   artifacts:
@@ -56,26 +89,41 @@ integration_tests_job_on_success:
       - target/nextest/ci/junit_integration.xml
   rules:
     - when: on_success
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+  #     when: on_success
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  #     when: manual
+  needs: ["unit_tests_job"]
 
-integration_tests_job_on_failure:
+integration_tests_on_failure:
   stage: integration_tests
   image: registry.gitlab.com/noojee/dat:latest
   script:
-      - |
-        mkdir -p target/nextest/ci
-        cargo nextest list --package tests --tests integration_tests --message-format json > target/nextest/ci/skipped.json
-        python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_integration.xml
-        exit 1
+    - |
+      echo "Unit tests failed, creating skipped integration tests report..."
+      mkdir -p target/nextest/ci
+      cargo nextest list --release --package tests --tests integration_tests --message-format json > target/nextest/ci/skipped.json
+      python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_integration.xml
+      echo "Created skipped integration tests report"
   cache:
     <<: *rust_cache
   artifacts:
     when: always
     paths:
       - target/nextest/ci/junit_integration.xml
+      - target/nextest/ci/skipped.json
   rules:
     - when: on_failure
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+  #     when: on_failure
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  #     when: never  # Skip creating skipped reports for MRs
+  needs: ["unit_tests_job"]
 
-e2e_tests_job_on_success:
+# E2E tests - run actual tests on success, create skipped report on failure
+e2e_tests_on_success:
   stage: e2e_tests
   image: registry.gitlab.com/noojee/dat:latest
   before_script:
@@ -90,47 +138,84 @@ e2e_tests_job_on_success:
     - export BDD_UPDATED_USER_PASSWORD=${BDD_UPDATED_USER_PASSWORD}
     - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
   script:
-      - |
-        RETURN_CODE=0
-        cargo run --bin bdd --release || RETURN_CODE=$?
-        mkdir -p target/nextest/ci/
-        find . -name "*_e2e.xml" -exec cp {} target/nextest/ci/ \; 2>/dev/null || true
-        exit $RETURN_CODE
+    - |
+      # Create results directory
+      mkdir -p target/nextest/ci
+      mkdir -p target/nextest/ci/e2e_temp
+      
+      echo "Running E2E tests (previous tests passed)..."
+      RETURN_CODE=0
+      cargo run --bin bdd --release || RETURN_CODE=$?
+      
+      # Collect and merge E2E test results
+      find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} target/nextest/ci/e2e_temp/ \;
+      
+      if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml 2>/dev/null)" ]; then
+        python3 tests/merge_e2e_xml.py target/nextest/ci/e2e_temp target/nextest/ci/junit_e2e.xml
+        echo "Saved merged E2E tests to target/nextest/ci/junit_e2e.xml"
+      else
+        echo "Warning: No E2E test results found"
+        # Create empty/skipped report if no results
+        python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
+      fi
+      
+      # Clean up temporary directory
+      rm -rf target/nextest/ci/e2e_temp 2>/dev/null || true
+      
+      exit $RETURN_CODE
   cache:
     <<: *rust_cache
     policy: pull-push
   artifacts:
     when: always
     paths:
-      - target/nextest/ci/
+      - target/nextest/ci/junit_e2e.xml
   rules:
     - when: on_success
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+  #     when: on_success
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  #     when: manual  # or 'always' if you want MRs to always run E2E tests
+  needs:
+    - job: unit_tests_job
+      artifacts: true
+    - job: integration_tests_on_success
+      artifacts: false  # Only need to know if it ran, not the artifacts
+    - job: integration_tests_on_failure
+      artifacts: false
 
-e2e_tests_job_on_failure:
+e2e_tests_on_failure:
   stage: e2e_tests
   image: registry.gitlab.com/noojee/dat:latest
   script:
-      - |
-        mkdir -p target/nextest/ci/
-        python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
-        echo "E2E tests were skipped due to previous stage failure"
-        exit 1
+    - |
+      echo "Previous tests failed, creating skipped E2E tests report..."
+      mkdir -p target/nextest/ci
+      python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
+      echo "Created skipped E2E tests report"
   cache:
     <<: *rust_cache
   artifacts:
     when: always
     paths:
-      - target/nextest/ci/
+      - target/nextest/ci/junit_e2e.xml
   rules:
     - when: on_failure
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+  #     when: on_failure
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  #     when: never  # Skip creating skipped reports for MRs
+  needs:
+    - job: unit_tests_job
+      artifacts: false
+    - job: integration_tests_on_success
+      artifacts: false
+    - job: integration_tests_on_failure
+      artifacts: false
 
-.allure_cache: &allure_cache
-  cache:
-    key: allure-history
-    paths:
-      - allure-history/
-    policy: pull-push
-
+# Report generation - always run
 report_job:
   stage: report
   image: frankescobar/allure-docker-service:2.27.0
@@ -145,33 +230,66 @@ report_job:
     - allure --version
     - |
       WORK_DIR="/tmp/test-results"
-      if [ -d "target/nextest/ci/" ]; then
-        cp -r target/nextest/ci/* "$WORK_DIR/" 2>/dev/null || true
-      fi
+      
+      # Copy all test results
+      mkdir -p "$WORK_DIR"
+      
+      # Copy unit test results
       if [ -f "target/nextest/ci/junit_unit.xml" ]; then
         cp target/nextest/ci/junit_unit.xml "$WORK_DIR/" 2>/dev/null || true
       fi
+      
+      # Copy integration test results
       if [ -f "target/nextest/ci/junit_integration.xml" ]; then
         cp target/nextest/ci/junit_integration.xml "$WORK_DIR/" 2>/dev/null || true
-      fi
-      if [ -d "$WORK_DIR" ] && [ "$(ls -A $WORK_DIR/*_e2e.xml 2>/dev/null)" ]; then
-        python3 tests/merge_e2e_xml.py "$WORK_DIR" "$WORK_DIR/junit_e2e.xml"
       else
+        # If integration results don't exist, create empty file
+        echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?><testsuites></testsuites>" > "$WORK_DIR/junit_integration.xml"
+      fi
+      
+      # Copy or create E2E test results
+      if [ -f "target/nextest/ci/junit_e2e.xml" ]; then
+        cp target/nextest/ci/junit_e2e.xml "$WORK_DIR/" 2>/dev/null || true
+      else
+        # Fallback: create skipped E2E report
         python3 tests/create_skipped_e2e.py ./bdd/src/features "$WORK_DIR/junit_e2e.xml"
       fi
+      
+      # Merge all JUnit files
+      echo "Merging JUnit files..."
       python3 tests/merge_junit.py \
         "$WORK_DIR/junit_unit.xml" \
         "$WORK_DIR/junit_integration.xml" \
         "$WORK_DIR/junit_e2e.xml" \
         "$WORK_DIR/junit_merged.xml"
+      
+      # Convert to Allure format
       python3 tests/convert_junit.py "$WORK_DIR/junit_merged.xml" allure-results/junit.xml
-      cp -r allure-history/ allure-results/history/ 2>/dev/null || echo "No existing history found"
+      
+      # Copy history if exists
+      if [ -d "allure-history/" ]; then
+        mkdir -p allure-results/history/
+        cp -r allure-history/* allure-results/history/ 2>/dev/null || echo "No existing history found"
+      fi
+      
+      # Generate Allure report
       allure generate allure-results -o allure-report --clean
-      cp -r allure-report/history/* allure-history/ 2>/dev/null || echo "No new history to copy"
+      
+      # Save new history
+      if [ -d "allure-report/history" ]; then
+        mkdir -p allure-history/
+        cp -r allure-report/history/* allure-history/ 2>/dev/null || echo "No new history to copy"
+      fi
+      
+      # Copy report to public directory
       cp -r allure-report/* public/allure-report/
+      
+      # Save merged report
       mkdir -p target/nextest/ci/
       cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml 2>/dev/null || true
       cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml 2>/dev/null || true
+      
+      echo "Report generation complete"
   artifacts:
     when: always
     paths:
@@ -182,9 +300,21 @@ report_job:
       - target/nextest/ci/junit_e2e.xml
     reports:
       junit: target/nextest/ci/junit_merged.xml
+  needs:
+    - job: unit_tests_job
+      artifacts: true
+    - job: integration_tests_on_success
+      optional: true
+    - job: integration_tests_on_failure
+      optional: true
+    - job: e2e_tests_on_success
+      optional: true
+    - job: e2e_tests_on_failure
+      optional: true
   rules:
     - when: always
 
+# Deploy pages - always run
 create-pages:
   stage: deploy
   image: alpine:3.14
