@@ -1,4 +1,3 @@
-mod logging_json;
 mod routes;
 
 use domain::errors::ApiError;

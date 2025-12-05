@@ -9,7 +9,6 @@ from collections import defaultdict
 
 
 def parse_feature_file(feature_path):
-    """Parse a feature file and extract scenarios"""
     scenarios = []
     
     try:
@@ -23,12 +22,10 @@ def parse_feature_file(feature_path):
         for line in lines:
             line = line.strip()
             
-            # Extract feature name
             if line.startswith('Feature:'):
                 current_feature = line.replace('Feature:', '').strip()
                 continue
             
-            # Extract scenario name
             if line.startswith('Scenario:'):
                 if current_scenario:
                     scenarios.append({
@@ -41,7 +38,6 @@ def parse_feature_file(feature_path):
                 in_scenario = True
                 continue
             
-            # Extract scenario outline examples
             if line.startswith('Scenario Outline:'):
                 if current_scenario:
                     scenarios.append({
@@ -54,7 +50,6 @@ def parse_feature_file(feature_path):
                 in_scenario = True
                 continue
         
-        # Add the last scenario
         if current_scenario:
             scenarios.append({
                 'feature': current_feature,
@@ -68,14 +63,11 @@ def parse_feature_file(feature_path):
     return scenarios
 
 
-def create_skipped_e2e_xml(features_dir, output_file):
-    """Create a JUnit XML file with skipped E2E tests from feature files"""
-    
+def create_skipped_e2e_xml(features_dir, output_file):    
     if not os.path.exists(features_dir):
         print(f"Error: Features directory '{features_dir}' does not exist")
         sys.exit(1)
-    
-    # Find all feature files
+        
     feature_files = []
     for root, dirs, files in os.walk(features_dir):
         for file in files:
@@ -84,7 +76,6 @@ def create_skipped_e2e_xml(features_dir, output_file):
     
     if not feature_files:
         print(f"No feature files found in {features_dir}")
-        # Create minimal XML with one skipped test
         testsuites = ET.Element('testsuites')
         testsuite = ET.Element('testsuite')
         testsuite.set('name', 'e2e.skipped')
@@ -121,28 +112,24 @@ def create_skipped_e2e_xml(features_dir, output_file):
     
     print(f"Found {len(feature_files)} feature files")
     
-    # Parse all feature files
     all_scenarios = []
     for feature_file in feature_files:
         scenarios = parse_feature_file(feature_file)
         all_scenarios.extend(scenarios)
         print(f"  {os.path.basename(feature_file)}: {len(scenarios)} scenarios")
     
-    # Group scenarios by feature
     feature_groups = defaultdict(list)
     for scenario in all_scenarios:
         feature_name = scenario['feature']
         if not feature_name:
             feature_name = "Unknown_Feature"
-        
-        # Clean feature name for use as classname
+
         clean_feature_name = re.sub(r'[^\w\s-]', '', feature_name)
         clean_feature_name = clean_feature_name.replace(' ', '_').lower()
         class_name = f"e2e.{clean_feature_name}"
         
         feature_groups[class_name].append(scenario)
     
-    # Create XML structure
     testsuites = ET.Element('testsuites')
     
     total_tests = 0
@@ -159,7 +146,6 @@ def create_skipped_e2e_xml(features_dir, output_file):
         for scenario in scenarios:
             testcase = ET.Element('testcase')
             
-            # Clean scenario name
             scenario_name = scenario['scenario']
             clean_scenario_name = re.sub(r'[^\w\s-]', '', scenario_name)
             
@@ -181,7 +167,6 @@ def create_skipped_e2e_xml(features_dir, output_file):
     testsuites.set('errors', '0')
     testsuites.set('skipped', str(total_tests))
     
-    # Write output file
     xml_str = ET.tostring(testsuites, encoding='utf-8')
     pretty_xml = minidom.parseString(xml_str).toprettyxml(indent='    ')
     
@@ -190,8 +175,6 @@ def create_skipped_e2e_xml(features_dir, output_file):
     
     print(f"\nCreated skipped E2E XML with {total_tests} tests across {len(feature_groups)} features")
     print(f"Output saved to: {output_file}")
-    
-    # Print breakdown
     print("\nFeature breakdown:")
     for class_name, scenarios in sorted(feature_groups.items()):
         print(f"  {class_name}: {len(scenarios)} scenarios")

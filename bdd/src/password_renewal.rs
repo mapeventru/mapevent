@@ -35,6 +35,7 @@ pub struct PasswordRenewalWorld {
     auth_service: Option<AuthService>,
     client: Option<reqwest::Client>,
     tg_server: Option<String>,
+    tg_otp_receive: Option<String>,
     user_id: Option<UserID<i32>>,
     user: Option<User<i32>>,
     authenticated_user_id: Option<UserID<i32>>,
@@ -58,6 +59,7 @@ async fn system_initialized(world: &mut PasswordRenewalWorld) {
 
     let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
     let tg_server = std::env::var("TG_SERVER").unwrap();
+    let tg_otp_receive = std::env::var("TG_OTP_RECEIVE").unwrap();
     let telegram_service = TelegramOTPService::new(tg_bot_token, tg_server.clone()).await;
     let auth_service: AuthService = AuthService::new(JWTService::new().unwrap(), telegram_service);
     let client = reqwest::Client::new();
@@ -71,7 +73,8 @@ async fn system_initialized(world: &mut PasswordRenewalWorld) {
     world.user_repository = Some(user_repo);
     world.auth_service = Some(auth_service);
     world.client = Some(client);
-    world.tg_server = Some(tg_server)
+    world.tg_server = Some(tg_server);
+    world.tg_otp_receive = Some(tg_otp_receive);
 }
 
 #[given("the database contains a user with outdated password")]
@@ -123,20 +126,24 @@ async fn authenticated_as_user(world: &mut PasswordRenewalWorld) {
         .unwrap();
 
     let mut last_otp: Option<String> = None;
-    for _ in 0..3 {
-        sleep(Duration::from_millis(500)).await;
+    for i in 0..3 {
+        sleep(Duration::from_millis(1000 * i)).await;
         let response = world
             .client
             .as_ref()
             .unwrap()
-            .post(format!("{}/GetLastOTP", world.tg_server.as_ref().unwrap()))
+            .post(format!(
+                "{}/GetLastOTP",
+                world.tg_otp_receive.as_ref().unwrap()
+            ))
             .query(&[("otp_request_id", otp_request_id.clone())])
             .send()
             .await
-            .unwrap();
+            .expect("every tg response should be 200 OK");
         if response.status().is_success() {
             last_otp = match response.json().await {
-                Ok(last_otp) => last_otp,
+                Ok(Some(last_otp)) => last_otp,
+                Ok(None) => continue,
                 Err(_) => continue,
             };
             break;
@@ -280,20 +287,24 @@ async fn authenticated_as_user_updated(world: &mut PasswordRenewalWorld) {
         .unwrap();
 
     let mut last_otp: Option<String> = None;
-    for _ in 0..3 {
-        sleep(Duration::from_millis(500)).await;
+    for i in 0..3 {
+        sleep(Duration::from_millis(1000 * i)).await;
         let response = world
             .client
             .as_ref()
             .unwrap()
-            .post(format!("{}/GetLastOTP", world.tg_server.as_ref().unwrap()))
+            .post(format!(
+                "{}/GetLastOTP",
+                world.tg_otp_receive.as_ref().unwrap()
+            ))
             .query(&[("otp_request_id", otp_request_id.clone())])
             .send()
             .await
-            .unwrap();
+            .expect("every tg response should be 200 OK");
         if response.status().is_success() {
             last_otp = match response.json().await {
-                Ok(last_otp) => last_otp,
+                Ok(Some(last_otp)) => last_otp,
+                Ok(None) => continue,
                 Err(_) => continue,
             };
             break;

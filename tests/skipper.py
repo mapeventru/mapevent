@@ -92,8 +92,8 @@ def determine_classname(test_name):
     ]
 
     e2e_patterns = [
-        r'^Feature: ([^:]+):',  # Matches cucumber JUnit format
-        r'Scenario: ([^:]+)',   # Matches scenario names
+        r'^Feature: ([^:]+):',
+        r'Scenario: ([^:]+)',
     ]
     
     for pattern in unit_patterns:
@@ -108,7 +108,6 @@ def determine_classname(test_name):
             _, test_module, _ = match.groups()
             return f"integration.{test_module}"
     
-    # Add E2E patterns for cucumber format
     for pattern in e2e_patterns:
         match = re.match(pattern, test_name)
         if match:

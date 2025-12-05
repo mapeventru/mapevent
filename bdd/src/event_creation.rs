@@ -35,10 +35,14 @@ pub struct EventCreationWorld {
     user_password: String,
     tg_account: String,
     request_id: Option<Uuid>,
+    tg_server: Option<String>,
+    tg_otp_receive: Option<String>,
     logger: Option<MockLogger>,
     context: Option<TestContext>,
     event_repository: Option<SeaormEventRepository>,
     user_repository: Option<SeaormUserRepository>,
+    auth_service: Option<AuthService>,
+    client: Option<reqwest::Client>,
     user_id: Option<UserID<i32>>,
     authenticated_user_id: Option<UserID<i32>>,
     user_role: Option<UserRole>,
@@ -60,9 +64,20 @@ async fn system_initialized(world: &mut EventCreationWorld) {
     let event_repo = SeaormEventRepository::new(ctx.conn.clone());
     let user_repo = SeaormUserRepository::new(ctx.conn.clone());
 
+    let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
+    let tg_server = std::env::var("TG_SERVER").unwrap();
+    let tg_otp_receive = std::env::var("TG_OTP_RECEIVE").unwrap();
+    let telegram_service = TelegramOTPService::new(tg_bot_token, tg_server.clone()).await;
+    let auth_service: AuthService = AuthService::new(JWTService::new().unwrap(), telegram_service);
+    let client = reqwest::Client::new();
+
     world.user_password = user_password;
     world.tg_account = tg_account;
     world.request_id = Some(request_id);
+    world.tg_server = Some(tg_server);
+    world.tg_otp_receive = Some(tg_otp_receive);
+    world.auth_service = Some(auth_service);
+    world.client = Some(client);
     world.logger = Some(logger);
     world.context = Some(ctx);
     world.event_repository = Some(event_repo);
@@ -113,11 +128,8 @@ async fn authenticated_as_user(world: &mut EventCreationWorld) {
     let user_password = world.user_password.clone();
     let tg_account = world.tg_account.clone();
 
-    let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
-    let tg_server = std::env::var("TG_SERVER").unwrap();
-    let telegram_service = TelegramOTPService::new(tg_bot_token, tg_server.clone()).await;
-    let auth_service: AuthService = AuthService::new(JWTService::new().unwrap(), telegram_service);
-    let client = reqwest::Client::new();
+    let auth_service = world.auth_service.as_mut().unwrap();
+
     let otp_request_id = Uuid::new_v4();
     let auth_user_repo = Arc::new(RwLock::new(user_repo.clone()));
 
@@ -132,17 +144,24 @@ async fn authenticated_as_user(world: &mut EventCreationWorld) {
         .unwrap();
 
     let mut last_otp: Option<String> = None;
-    for _ in 0..3 {
-        sleep(Duration::from_millis(500)).await;
-        let response = client
-            .post(format!("{}/GetLastOTP", tg_server))
+    for i in 0..3 {
+        sleep(Duration::from_millis(1000 * i)).await;
+        let response = world
+            .client
+            .as_ref()
+            .unwrap()
+            .post(format!(
+                "{}/GetLastOTP",
+                world.tg_otp_receive.as_ref().unwrap()
+            ))
             .query(&[("otp_request_id", otp_request_id.clone())])
             .send()
             .await
-            .unwrap();
+            .expect("every tg response should be 200 OK");
         if response.status().is_success() {
             last_otp = match response.json().await {
-                Ok(last_otp) => last_otp,
+                Ok(Some(last_otp)) => last_otp,
+                Ok(None) => continue,
                 Err(_) => continue,
             };
             break;

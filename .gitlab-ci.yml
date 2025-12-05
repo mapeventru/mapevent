@@ -92,21 +92,13 @@ e2e_tests_job_on_success:
   script:
       - |
         RETURN_CODE=0
-        
-        # Run E2E tests
         cargo run --bin bdd --release || RETURN_CODE=$?
-        
-        # Create e2e results directory
         mkdir -p target/nextest/ci/
-        
-        # Move any generated E2E XML files to results directory
         find . -name "*_e2e.xml" -exec cp {} target/nextest/ci/ \; 2>/dev/null || true
-        
-        echo "E2E tests completed"
         exit $RETURN_CODE
   cache:
     <<: *rust_cache
-    policy: pull
+    policy: pull-push
   artifacts:
     when: always
     paths:
@@ -119,7 +111,6 @@ e2e_tests_job_on_failure:
   image: registry.gitlab.com/noojee/dat:latest
   script:
       - |
-        # Create directory first
         mkdir -p target/nextest/ci/
         python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
         echo "E2E tests were skipped due to previous stage failure"
@@ -146,89 +137,41 @@ report_job:
   when: always
   <<: *allure_cache
   before_script:
-    # Fix permissions - create directories with proper permissions
     - mkdir -p /tmp/test-results
     - mkdir -p allure-results allure-history allure-report public/allure-report
-    # Ensure we have write permissions
     - chmod -R 777 /tmp/test-results 2>/dev/null || true
     - chmod -R 777 allure-results allure-history allure-report public/allure-report 2>/dev/null || true
   script:
     - allure --version
-    
-    # Handle E2E test results
     - |
-      echo "=== Processing E2E Test Results ==="
-      
-      # Create working directory with proper permissions
       WORK_DIR="/tmp/test-results"
-      
-      # Copy artifacts to working directory
       if [ -d "target/nextest/ci/" ]; then
         cp -r target/nextest/ci/* "$WORK_DIR/" 2>/dev/null || true
       fi
-      
-      # Copy unit and integration test results if they exist
       if [ -f "target/nextest/ci/junit_unit.xml" ]; then
         cp target/nextest/ci/junit_unit.xml "$WORK_DIR/" 2>/dev/null || true
       fi
-      
       if [ -f "target/nextest/ci/junit_integration.xml" ]; then
         cp target/nextest/ci/junit_integration.xml "$WORK_DIR/" 2>/dev/null || true
       fi
-      
-      # Process E2E results
       if [ -d "$WORK_DIR" ] && [ "$(ls -A $WORK_DIR/*_e2e.xml 2>/dev/null)" ]; then
-        echo "Merging E2E XML files..."
         python3 tests/merge_e2e_xml.py "$WORK_DIR" "$WORK_DIR/junit_e2e.xml"
       else
-        echo "No E2E results found, creating skipped E2E test results"
         python3 tests/create_skipped_e2e.py ./bdd/src/features "$WORK_DIR/junit_e2e.xml"
       fi
-      
-      
-      echo "=== Merging All Test Results ==="
-      
-      # Merge all test results
       python3 tests/merge_junit.py \
         "$WORK_DIR/junit_unit.xml" \
         "$WORK_DIR/junit_integration.xml" \
         "$WORK_DIR/junit_e2e.xml" \
         "$WORK_DIR/junit_merged.xml"
-      
-      echo "=== Converting to Allure Format ==="
-      
-      # Convert to Allure format
       python3 tests/convert_junit.py "$WORK_DIR/junit_merged.xml" allure-results/junit.xml
-      
-      # Copy history if exists
       cp -r allure-history/ allure-results/history/ 2>/dev/null || echo "No existing history found"
-      
-      echo "=== Generating Allure Report ==="
-      
-      # Generate Allure report
       allure generate allure-results -o allure-report --clean
-      
-      # Save history for next run
       cp -r allure-report/history/* allure-history/ 2>/dev/null || echo "No new history to copy"
-      
-      # Copy to public directory for GitLab Pages
       cp -r allure-report/* public/allure-report/
-      
-      # Copy final results back to target directory for artifacts
       mkdir -p target/nextest/ci/
       cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml 2>/dev/null || true
       cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml 2>/dev/null || true
-      
-      echo "=== Test Statistics ==="
-      
-      # Print test statistics
-      if [ -f "tests/print_statistics.py" ]; then
-        python3 tests/print_statistics.py "$WORK_DIR/junit_merged.xml"
-      else
-        # Simple statistics
-        echo "Test report generated successfully"
-        echo "View the report in the artifacts or GitLab Pages"
-      fi
   artifacts:
     when: always
     paths:

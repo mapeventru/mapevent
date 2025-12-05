@@ -8,16 +8,12 @@ from collections import defaultdict
 
 
 def extract_feature_name(filename):
-    """Extract feature name from filename like event_creation_e2e.xml"""
-    # Remove .xml extension and _e2e suffix
     base_name = os.path.basename(filename).replace('.xml', '').replace('_e2e', '')
-    # Convert snake_case to Title Case with spaces
     feature_name = ' '.join(word.capitalize() for word in base_name.split('_'))
     return feature_name
 
 
 def process_e2e_file(filepath, testsuite_dict):
-    """Process a single E2E XML file and add to testsuite dictionary"""
     try:
         tree = ET.parse(filepath)
         root = tree.getroot()
@@ -30,38 +26,26 @@ def process_e2e_file(filepath, testsuite_dict):
             testsuites = root.findall('testsuite')
         
         for testsuite in testsuites:
-            # Extract feature name from testsuite name or filename
             original_name = testsuite.get('name', '')
             match = re.search(r'Feature: ([^:]+)', original_name)
             if match:
                 feature_name = match.group(1).strip()
             else:
-                # Fallback to filename
                 feature_name = extract_feature_name(filepath)
             
-            # Create testsuite name
             testsuite_name = f"e2e.{feature_name.replace(' ', '_').lower()}"
             
             for testcase in testsuite.findall('testcase'):
-                # Create new testcase element
                 new_testcase = ET.Element("testcase")
                 
-                # Copy all attributes
                 for attr_name, attr_value in testcase.attrib.items():
                     new_testcase.set(attr_name, attr_value)
                 
-                # Set classname based on feature
-                original_classname = testcase.get('classname', '')
-                if original_classname:
-                    new_testcase.set('classname', f"e2e.{original_classname}")
-                else:
-                    new_testcase.set('classname', testsuite_name)
-                
-                # Copy all children (system-out, etc.)
+                new_testcase.set('classname', "e2e")
+
                 for child in testcase:
                     new_testcase.append(child)
                 
-                # Add to testsuite dictionary
                 testsuite_dict[testsuite_name].append(new_testcase)
                 
     except ET.ParseError as e:
@@ -71,10 +55,8 @@ def process_e2e_file(filepath, testsuite_dict):
 
 
 def merge_e2e_files(e2e_dir, output_file):
-    """Merge all E2E XML files from a directory"""
     testsuite_dict = defaultdict(list)
     
-    # Find all E2E XML files
     e2e_files = []
     for filename in os.listdir(e2e_dir):
         if filename.endswith('_e2e.xml') or filename.endswith('.xml'):
@@ -88,11 +70,9 @@ def merge_e2e_files(e2e_dir, output_file):
     for filepath in e2e_files:
         print(f"  - {os.path.basename(filepath)}")
     
-    # Process each E2E file
     for filepath in e2e_files:
         process_e2e_file(filepath, testsuite_dict)
     
-    # Create merged XML structure
     merged_root = ET.Element("testsuites")
     
     total_tests = 0
@@ -101,7 +81,6 @@ def merge_e2e_files(e2e_dir, output_file):
     total_skipped = 0
     total_time = 0.0
     
-    # Create testsuite elements for each feature
     for testsuite_name, testcases in testsuite_dict.items():
         testsuite = ET.Element("testsuite")
         testsuite.set("name", testsuite_name)
@@ -122,7 +101,6 @@ def merge_e2e_files(e2e_dir, output_file):
             if testcase.find('skipped') is not None:
                 skipped += 1
             
-            # Sum time
             time_val = testcase.get('time', '0.0')
             try:
                 time_sum += float(time_val)
@@ -142,14 +120,12 @@ def merge_e2e_files(e2e_dir, output_file):
         
         merged_root.append(testsuite)
     
-    # Set root attributes
     merged_root.set("tests", str(total_tests))
     merged_root.set("failures", str(total_failures))
     merged_root.set("errors", str(total_errors))
     merged_root.set("skipped", str(total_skipped))
     merged_root.set("time", str(round(total_time, 3)))
     
-    # Write output file
     try:
         from xml.dom import minidom
         xml_str = ET.tostring(merged_root, encoding="utf-8")

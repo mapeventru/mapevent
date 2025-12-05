@@ -21,3 +21,4 @@ monitoring
 *.old
 docker-compose-axum-*
 docker-compose-axum2*
+*env*/

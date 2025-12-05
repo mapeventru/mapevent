@@ -8,9 +8,8 @@ from collections import defaultdict
 
 
 def determine_test_type(testsuite_name, filename=""):
-    """Determine test type from testsuite name or filename"""
     testsuite_name_lower = testsuite_name.lower()
-    
+
     if any(pattern in testsuite_name_lower for pattern in ['unit.', '::unit_tests']):
         return "unit"
     elif any(pattern in testsuite_name_lower for pattern in ['integration.', '::integration_tests']):
@@ -18,19 +17,18 @@ def determine_test_type(testsuite_name, filename=""):
     elif any(pattern in testsuite_name_lower for pattern in ['e2e.', 'feature:', 'scenario:']):
         return "e2e"
     elif filename:
-        # Fallback to filename analysis
-        if "unit" in filename.lower():
+        filename_lower = filename.lower()
+        if "_unit" in filename_lower:
             return "unit"
-        elif "integration" in filename.lower():
+        elif "_integration" in filename_lower:
             return "integration"
-        elif "e2e" in filename.lower():
+        elif "_e2e" in filename_lower:
             return "e2e"
     
     return "unknown"
 
 
 def extract_base_classname(classname):
-    """Extract base classname without test type prefix"""
     patterns = [r'^(unit|integration|e2e)\.(.+)$', r'^(.+)::(.+)$']
     
     for pattern in patterns:
@@ -38,38 +36,30 @@ def extract_base_classname(classname):
         if match:
             return match.groups()[-1]
     
-    return classname
+    return None
 
 
 def process_testsuite(testsuite, testsuite_dict, source_file=""):
-    """Process a testsuite and add testcases to the dictionary"""
     original_name = testsuite.get('name', 'Unknown')
     
-    # Determine test type
     test_type = determine_test_type(original_name, source_file)
+
+    # print("source_file:", source_file, "original_name:", original_name, "test_type:", test_type)
     
-    # Use original name as base
     testsuite_name = original_name
     
-    # Ensure test type prefix if not present
     if not testsuite_name.startswith(f"{test_type}."):
         testsuite_name = f"{test_type}.{testsuite_name}"
     
     for testcase in testsuite.findall('testcase'):
         new_testcase = ET.Element("testcase")
         
-        # Copy all attributes
         for attr_name, attr_value in testcase.attrib.items():
             new_testcase.set(attr_name, attr_value)
         
-        # Update classname with test type prefix if needed
-        current_classname = new_testcase.get('classname', '')
-        if current_classname and not current_classname.startswith(f"{test_type}."):
-            base_classname = extract_base_classname(current_classname)
-            new_classname = f"{test_type}.{base_classname}"
-            new_testcase.set('classname', new_classname)
+        new_classname = f"{test_type}"
+        new_testcase.set('classname', new_classname)
         
-        # Copy all children
         for child in testcase:
             new_testcase.append(child)
         
@@ -107,7 +97,6 @@ def merge_junit_files(input_files, output_file):
             print(f"Warning: Error processing {input_file}: {e}")
             continue
     
-    # Create merged testsuites
     total_tests = 0
     total_failures = 0
     total_errors = 0
@@ -115,7 +104,6 @@ def merge_junit_files(input_files, output_file):
     total_disabled = 0
     total_time = 0.0
     
-    # Sort testsuites by name
     testsuite_items = sorted(testsuite_dict.items(), key=lambda x: x[0])
     
     for testsuite_name, testcases_list in testsuite_items:
@@ -141,7 +129,6 @@ def merge_junit_files(input_files, output_file):
             if testcase.get('status') == 'disabled' or 'skip' in testcase.attrib.get('status', '').lower():
                 disabled_count += 1
             
-            # Sum time
             time_val = testcase.get('time', '0.0')
             try:
                 time_count += float(time_val)
@@ -164,7 +151,6 @@ def merge_junit_files(input_files, output_file):
         
         merged_root.append(testsuite)
     
-    # Set root attributes
     merged_root.set('tests', str(total_tests))
     merged_root.set('failures', str(total_failures))
     merged_root.set('errors', str(total_errors))
@@ -189,7 +175,6 @@ def merge_junit_files(input_files, output_file):
         print(f"Total disabled: {total_disabled}")
         print(f"Total time: {round(total_time, 3)}s")
         
-        # Print breakdown by test type
         print("\nTest type breakdown:")
         type_counts = defaultdict(int)
         for testsuite_name in testsuite_dict.keys():
