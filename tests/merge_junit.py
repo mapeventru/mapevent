@@ -85,16 +85,16 @@ def merge_junit_files(input_files, output_file):
                 process_testsuite(root, testsuite_dict, filename)
                 
             else:
-                print(f"Warning: Unexpected root tag '{root.tag}' in {input_file}")
+                print(f"Warning: unexpected root tag '{root.tag}' in {input_file}")
                 
         except ET.ParseError as e:
-            print(f"Warning: Could not parse {input_file}: {e}")
+            print(f"Warning: could not parse {input_file}: {e}")
             continue
         except FileNotFoundError:
-            print(f"Warning: File not found: {input_file}")
+            print(f"Warning: file not found: {input_file}")
             continue
         except Exception as e:
-            print(f"Warning: Error processing {input_file}: {e}")
+            print(f"Warning: error processing {input_file}: {e}")
             continue
     
     total_tests = 0
@@ -199,7 +199,7 @@ def main():
     output_file = sys.argv[-1]
     
     if not input_files:
-        print("Error: No input files specified")
+        print("Error: no input files specified")
         sys.exit(1)
     
     merge_junit_files(input_files, output_file)

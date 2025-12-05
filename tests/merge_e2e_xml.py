@@ -49,7 +49,7 @@ def process_e2e_file(filepath, testsuite_dict):
                 testsuite_dict[testsuite_name].append(new_testcase)
                 
     except ET.ParseError as e:
-        print(f"Warning: Could not parse {filepath}: {e}")
+        print(f"Warning: could not parse {filepath}: {e}")
     except Exception as e:
         print(f"Error processing {filepath}: {e}")
 
@@ -161,7 +161,7 @@ def main():
     output_file = sys.argv[2]
     
     if not os.path.exists(e2e_dir):
-        print(f"Error: Directory '{e2e_dir}' does not exist")
+        print(f"Error: directory '{e2e_dir}' does not exist")
         sys.exit(1)
     
     merge_e2e_files(e2e_dir, output_file)

@@ -129,14 +129,14 @@ stages:
       
 #       find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} target/nextest/ci/e2e_temp/ \;
       
-#       if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml 2>/dev/null)" ]; then
+#       if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml)" ]; then
 #         python3 tests/merge_e2e_xml.py target/nextest/ci/e2e_temp target/nextest/ci/junit_e2e.xml
 #         echo "saved merged e2e tests to target/nextest/ci/junit_e2e.xml"
 #       else
 #         echo "warning: no e2e test results found"
 #       fi
       
-#       rm -rf target/nextest/ci/e2e_temp 2>/dev/null || true
+#       rm -rf target/nextest/ci/e2e_temp || true
       
 #       exit $RETURN_CODE
 #   cache:
@@ -175,8 +175,8 @@ report_job:
   before_script:
     - mkdir -p /tmp/test-results
     - mkdir -p allure-results allure-history allure-report public/allure-report
-    - chmod -R 777 /tmp/test-results 2>/dev/null || true
-    - chmod -R 777 allure-results allure-history allure-report public/allure-report 2>/dev/null || true
+    # - chmod -R 777 /tmp/test-results
+    # - chmod -R 777 allure-results allure-history allure-report public/allure-report
   script:
     - allure --version
     - |
@@ -184,9 +184,9 @@ report_job:
       
       mkdir -p "$WORK_DIR"
     
-      cp target/nextest/ci/junit_unit.xml "$WORK_DIR/" 2>/dev/null || true    
-      cp target/nextest/ci/junit_integration.xml "$WORK_DIR/" 2>/dev/null || true
-      cp target/nextest/ci/junit_e2e.xml "$WORK_DIR/" 2>/dev/null || true
+      cp target/nextest/ci/junit_unit.xml "$WORK_DIR/"    
+      cp target/nextest/ci/junit_integration.xml "$WORK_DIR/"
+      cp target/nextest/ci/junit_e2e.xml "$WORK_DIR/"
       
       echo "merging JUnit files"
       python3 tests/merge_junit.py \
@@ -199,7 +199,7 @@ report_job:
       
       if [ -d "allure-history/" ]; then
         mkdir -p allure-results/history/
-        cp -r allure-history/* allure-results/history/ 2>/dev/null || echo "No existing history found"
+        cp -r allure-history/* allure-results/history/ || echo "No existing history found"
       else
         echo "warning: there's no allure-history"
       fi
@@ -208,7 +208,7 @@ report_job:
       
       if [ -d "allure-report/history" ]; then
         mkdir -p allure-history/
-        cp -r allure-report/history/* allure-history/ 2>/dev/null || echo "No new history to copy"
+        cp -r allure-report/history/* allure-history/ || echo "No new history to copy"
       else
         echo "warning: there's no allure-report/history"
       fi
@@ -216,8 +216,8 @@ report_job:
       cp -r allure-report/* public/allure-report/
       
       mkdir -p target/nextest/ci/
-      cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml 2>/dev/null || true
-      cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml 2>/dev/null || true
+      cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml
+      cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
       
       echo "report generation complete"
   artifacts:

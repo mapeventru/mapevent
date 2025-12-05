@@ -58,14 +58,14 @@ def parse_feature_file(feature_path):
             })
     
     except Exception as e:
-        print(f"Warning: Could not parse feature file {feature_path}: {e}")
+        print(f"Warning: could not parse feature file {feature_path}: {e}")
     
     return scenarios
 
 
 def create_skipped_e2e_xml(features_dir, output_file):    
     if not os.path.exists(features_dir):
-        print(f"Error: Features directory '{features_dir}' does not exist")
+        print(f"Error: features directory '{features_dir}' does not exist")
         sys.exit(1)
         
     feature_files = []
