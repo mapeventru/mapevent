@@ -29,23 +29,22 @@ unit_tests_job:
     - export CARGO_HOME=$(pwd)/cargo
   script:
     - |
-      echo ""
-  #     mkdir -p target/nextest/ci
+      mkdir -p target/nextest/ci
       
-  #     echo "running unit tests"
-  #     RETURN_CODE=0
-  #     cargo nextest run --release --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
+      echo "running unit tests"
+      RETURN_CODE=0
+      cargo nextest run --release --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
       
-  #     if [ -f "target/nextest/ci/junit.xml" ]; then
-  #       mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
-  #       echo "saved unit tests to target/nextest/ci/junit_unit.xml"
-  #     else
-  #       echo "warning: no unit test results found"
-  #     fi
+      if [ -f "target/nextest/ci/junit.xml" ]; then
+        mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
+        echo "saved unit tests to target/nextest/ci/junit_unit.xml"
+      else
+        echo "warning: no unit test results found"
+      fi
       
-  #     exit $RETURN_CODE
-  # cache:
-  #   <<: *rust_cache
+      exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
   artifacts:
     when: always
     paths:
@@ -62,23 +61,22 @@ integration_tests_on_success:
     - export CARGO_HOME=$(pwd)/cargo
   script:
     - |
-      echo ""
-  #     mkdir -p target/nextest/ci
+      mkdir -p target/nextest/ci
       
-  #     echo "running integration tests"
-  #     RETURN_CODE=0
-  #     cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
+      echo "running integration tests"
+      RETURN_CODE=0
+      cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
       
-  #     if [ -f "target/nextest/ci/junit.xml" ]; then
-  #       mv target/nextest/ci/junit.xml target/nextest/ci/junit_integration.xml
-  #       echo "saved integration tests to target/nextest/ci/junit_integration.xml"
-  #     else
-  #       echo "warning: no integration test results found"
-  #     fi
+      if [ -f "target/nextest/ci/junit.xml" ]; then
+        mv target/nextest/ci/junit.xml target/nextest/ci/junit_integration.xml
+        echo "saved integration tests to target/nextest/ci/junit_integration.xml"
+      else
+        echo "warning: no integration test results found"
+      fi
       
-  #     exit $RETURN_CODE
-  # cache:
-  #   <<: *rust_cache
+      exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
   artifacts:
     when: always
     paths:
@@ -122,29 +120,28 @@ e2e_tests_on_success:
     - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
   script:
     - |
-      echo ""
-  #     mkdir -p target/nextest/ci
-  #     mkdir -p target/nextest/ci/e2e_temp
+      mkdir -p target/nextest/ci
+      mkdir -p target/nextest/ci/e2e_temp
       
-  #     echo "running e2e tests"
-  #     RETURN_CODE=0
-  #     cargo run --bin bdd --release || RETURN_CODE=$?
+      echo "running e2e tests"
+      RETURN_CODE=0
+      cargo run --bin bdd --release || RETURN_CODE=$?
       
-  #     find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} target/nextest/ci/e2e_temp/ \;
+      find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} target/nextest/ci/e2e_temp/ \;
       
-  #     if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml)" ]; then
-  #       python3 tests/merge_e2e_xml.py target/nextest/ci/e2e_temp target/nextest/ci/junit_e2e.xml
-  #       echo "saved merged e2e tests to target/nextest/ci/junit_e2e.xml"
-  #     else
-  #       echo "warning: no e2e test results found"
-  #     fi
+      if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml)" ]; then
+        python3 tests/merge_e2e_xml.py target/nextest/ci/e2e_temp target/nextest/ci/junit_e2e.xml
+        echo "saved merged e2e tests to target/nextest/ci/junit_e2e.xml"
+      else
+        echo "warning: no e2e test results found"
+      fi
       
-  #     rm -rf target/nextest/ci/e2e_temp || true
+      rm -rf target/nextest/ci/e2e_temp || true
       
-  #     exit $RETURN_CODE
-  # cache:
-  #   <<: *rust_cache
-  #   policy: pull-push
+      exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+    policy: pull-push
   artifacts:
     when: always
     paths:
