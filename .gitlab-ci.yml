@@ -1,7 +1,7 @@
 stages:
-  # - unit_tests
-  # - integration_tests
-  # - e2e_tests
+  - unit_tests
+  - integration_tests
+  - e2e_tests
   - report
   - deploy
 
@@ -43,8 +43,8 @@ unit_tests_job:
   #     fi
       
   #     exit $RETURN_CODE
-  cache:
-    <<: *rust_cache
+  # cache:
+  #   <<: *rust_cache
   artifacts:
     when: always
     paths:
@@ -75,8 +75,8 @@ integration_tests_on_success:
   #     fi
       
   #     exit $RETURN_CODE
-  cache:
-    <<: *rust_cache
+  # cache:
+  #   <<: *rust_cache
   artifacts:
     when: always
     paths:
@@ -139,9 +139,9 @@ e2e_tests_on_success:
   #     rm -rf target/nextest/ci/e2e_temp || true
       
   #     exit $RETURN_CODE
-  cache:
-    <<: *rust_cache
-    policy: pull-push
+  # cache:
+  #   <<: *rust_cache
+  #   policy: pull-push
   artifacts:
     when: always
     paths:
