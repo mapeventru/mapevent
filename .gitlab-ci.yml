@@ -94,7 +94,7 @@ integration_tests_on_success:
   #     when: on_success
   #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   #     when: manual
-  needs: ["unit_tests_job"]
+  # needs: ["unit_tests_job"]
 
 integration_tests_on_failure:
   stage: integration_tests
@@ -120,7 +120,7 @@ integration_tests_on_failure:
   #     when: on_failure
   #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   #     when: never  # Skip creating skipped reports for MRs
-  needs: ["unit_tests_job"]
+  # needs: ["unit_tests_job"]
 
 # E2E tests - run actual tests on success, create skipped report on failure
 e2e_tests_on_success:
@@ -177,13 +177,13 @@ e2e_tests_on_success:
   #     when: on_success
   #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   #     when: manual  # or 'always' if you want MRs to always run E2E tests
-  needs:
-    - job: unit_tests_job
-      artifacts: true
-    - job: integration_tests_on_success
-      artifacts: false  # Only need to know if it ran, not the artifacts
-    - job: integration_tests_on_failure
-      artifacts: false
+  # needs:
+  #   - job: unit_tests_job
+  #     artifacts: true
+  #   - job: integration_tests_on_success
+  #     artifacts: false  # Only need to know if it ran, not the artifacts
+  #   - job: integration_tests_on_failure
+  #     artifacts: false
 
 e2e_tests_on_failure:
   stage: e2e_tests
@@ -207,13 +207,13 @@ e2e_tests_on_failure:
   #     when: on_failure
   #   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   #     when: never  # Skip creating skipped reports for MRs
-  needs:
-    - job: unit_tests_job
-      artifacts: false
-    - job: integration_tests_on_success
-      artifacts: false
-    - job: integration_tests_on_failure
-      artifacts: false
+  # needs:
+  #   - job: unit_tests_job
+  #     artifacts: false
+  #   - job: integration_tests_on_success
+  #     artifacts: false
+  #   - job: integration_tests_on_failure
+  #     artifacts: false
 
 # Report generation - always run
 report_job:
@@ -300,17 +300,17 @@ report_job:
       - target/nextest/ci/junit_e2e.xml
     reports:
       junit: target/nextest/ci/junit_merged.xml
-  needs:
-    - job: unit_tests_job
-      artifacts: true
-    - job: integration_tests_on_success
-      optional: true
-    - job: integration_tests_on_failure
-      optional: true
-    - job: e2e_tests_on_success
-      optional: true
-    - job: e2e_tests_on_failure
-      optional: true
+  # needs:
+  #   - job: unit_tests_job
+  #     artifacts: true
+  #   - job: integration_tests_on_success
+  #     optional: true
+  #   - job: integration_tests_on_failure
+  #     optional: true
+  #   - job: e2e_tests_on_success
+  #     optional: true
+  #   - job: e2e_tests_on_failure
+  #     optional: true
   rules:
     - when: always
 
