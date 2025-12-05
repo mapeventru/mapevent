@@ -20,152 +20,152 @@ stages:
       - allure-history/
     policy: pull-push
 
-# unit_tests_job:
-#   stage: unit_tests
-#   image: registry.gitlab.com/noojee/dat:latest
-#   before_script:
-#     - rustc --version
-#     - cargo --version
-#     - export CARGO_HOME=$(pwd)/cargo
-#   script:
-#     - |
-#       mkdir -p target/nextest/ci
+unit_tests_job:
+  stage: unit_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  # script:
+  #   - |
+  #     mkdir -p target/nextest/ci
       
-#       echo "running unit tests"
-#       RETURN_CODE=0
-#       cargo nextest run --release --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
+  #     echo "running unit tests"
+  #     RETURN_CODE=0
+  #     cargo nextest run --release --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
       
-#       if [ -f "target/nextest/ci/junit.xml" ]; then
-#         mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
-#         echo "saved unit tests to target/nextest/ci/junit_unit.xml"
-#       else
-#         echo "warning: no unit test results found"
-#       fi
+  #     if [ -f "target/nextest/ci/junit.xml" ]; then
+  #       mv target/nextest/ci/junit.xml target/nextest/ci/junit_unit.xml
+  #       echo "saved unit tests to target/nextest/ci/junit_unit.xml"
+  #     else
+  #       echo "warning: no unit test results found"
+  #     fi
       
-#       exit $RETURN_CODE
-#   cache:
-#     <<: *rust_cache
-#   artifacts:
-#     when: always
-#     paths:
-#       - target/nextest/ci/junit_unit.xml
-#   rules:
-#     - when: always
+  #     exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+  artifacts:
+    when: always
+    paths:
+      - target/nextest/ci/junit_unit.xml
+  rules:
+    - when: always
 
-# integration_tests_on_success:
-#   stage: integration_tests
-#   image: registry.gitlab.com/noojee/dat:latest
-#   before_script:
-#     - rustc --version
-#     - cargo --version
-#     - export CARGO_HOME=$(pwd)/cargo
-#   script:
-#     - |
-#       mkdir -p target/nextest/ci
+integration_tests_on_success:
+  stage: integration_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  # script:
+  #   - |
+  #     mkdir -p target/nextest/ci
       
-#       echo "running integration tests"
-#       RETURN_CODE=0
-#       cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
+  #     echo "running integration tests"
+  #     RETURN_CODE=0
+  #     cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
       
-#       if [ -f "target/nextest/ci/junit.xml" ]; then
-#         mv target/nextest/ci/junit.xml target/nextest/ci/junit_integration.xml
-#         echo "saved integration tests to target/nextest/ci/junit_integration.xml"
-#       else
-#         echo "warning: no integration test results found"
-#       fi
+  #     if [ -f "target/nextest/ci/junit.xml" ]; then
+  #       mv target/nextest/ci/junit.xml target/nextest/ci/junit_integration.xml
+  #       echo "saved integration tests to target/nextest/ci/junit_integration.xml"
+  #     else
+  #       echo "warning: no integration test results found"
+  #     fi
       
-#       exit $RETURN_CODE
-#   cache:
-#     <<: *rust_cache
-#   artifacts:
-#     when: always
-#     paths:
-#       - target/nextest/ci/junit_integration.xml
-#   rules:
-#     - when: on_success
+  #     exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+  artifacts:
+    when: always
+    paths:
+      - target/nextest/ci/junit_integration.xml
+  rules:
+    - when: on_success
 
-# integration_tests_on_failure:
-#   stage: integration_tests
-#   image: registry.gitlab.com/noojee/dat:latest
-#   script:
-#     - |
-#       echo "unit tests failed, creating skipped integration tests report"
-#       mkdir -p target/nextest/ci
-#       cargo nextest list --release --package tests --tests integration_tests --message-format json > target/nextest/ci/skipped.json
-#       python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_integration.xml
-#       echo "created skipped integration tests report"
-#   cache:
-#     <<: *rust_cache
-#   artifacts:
-#     when: always
-#     paths:
-#       - target/nextest/ci/junit_integration.xml
-#       # - target/nextest/ci/skipped.json
-#   rules:
-#     - when: on_failure
+integration_tests_on_failure:
+  stage: integration_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  script:
+    - |
+      echo "unit tests failed, creating skipped integration tests report"
+      mkdir -p target/nextest/ci
+      cargo nextest list --release --package tests --tests integration_tests --message-format json > target/nextest/ci/skipped.json
+      python3 tests/skipper.py target/nextest/ci/skipped.json target/nextest/ci/junit_integration.xml
+      echo "created skipped integration tests report"
+  cache:
+    <<: *rust_cache
+  artifacts:
+    when: always
+    paths:
+      - target/nextest/ci/junit_integration.xml
+      # - target/nextest/ci/skipped.json
+  rules:
+    - when: on_failure
 
-# e2e_tests_on_success:
-#   stage: e2e_tests
-#   image: registry.gitlab.com/noojee/dat:latest
-#   before_script:
-#     - rustc --version
-#     - cargo --version
-#     - export CARGO_HOME=$(pwd)/cargo
-#     - export TG_BOT_TOKEN=${TG_BOT_TOKEN}
-#     - export TG_SERVER=${TG_SERVER}
-#     - export BDD_JUNIT_TEST_PATH=${BDD_JUNIT_TEST_PATH}
-#     - export BDD_FEATURES_PATH=${BDD_FEATURES_PATH}
-#     - export BDD_USER_PASSWORD=${BDD_USER_PASSWORD}
-#     - export BDD_UPDATED_USER_PASSWORD=${BDD_UPDATED_USER_PASSWORD}
-#     - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
-#   script:
-#     - |
-#       mkdir -p target/nextest/ci
-#       mkdir -p target/nextest/ci/e2e_temp
+e2e_tests_on_success:
+  stage: e2e_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+    - export TG_BOT_TOKEN=${TG_BOT_TOKEN}
+    - export TG_SERVER=${TG_SERVER}
+    - export BDD_JUNIT_TEST_PATH=${BDD_JUNIT_TEST_PATH}
+    - export BDD_FEATURES_PATH=${BDD_FEATURES_PATH}
+    - export BDD_USER_PASSWORD=${BDD_USER_PASSWORD}
+    - export BDD_UPDATED_USER_PASSWORD=${BDD_UPDATED_USER_PASSWORD}
+    - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
+  # script:
+  #   - |
+  #     mkdir -p target/nextest/ci
+  #     mkdir -p target/nextest/ci/e2e_temp
       
-#       echo "running e2e tests"
-#       RETURN_CODE=0
-#       cargo run --bin bdd --release || RETURN_CODE=$?
+  #     echo "running e2e tests"
+  #     RETURN_CODE=0
+  #     cargo run --bin bdd --release || RETURN_CODE=$?
       
-#       find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} target/nextest/ci/e2e_temp/ \;
+  #     find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} target/nextest/ci/e2e_temp/ \;
       
-#       if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml)" ]; then
-#         python3 tests/merge_e2e_xml.py target/nextest/ci/e2e_temp target/nextest/ci/junit_e2e.xml
-#         echo "saved merged e2e tests to target/nextest/ci/junit_e2e.xml"
-#       else
-#         echo "warning: no e2e test results found"
-#       fi
+  #     if [ -d "target/nextest/ci/e2e_temp" ] && [ "$(ls -A target/nextest/ci/e2e_temp/*_e2e.xml)" ]; then
+  #       python3 tests/merge_e2e_xml.py target/nextest/ci/e2e_temp target/nextest/ci/junit_e2e.xml
+  #       echo "saved merged e2e tests to target/nextest/ci/junit_e2e.xml"
+  #     else
+  #       echo "warning: no e2e test results found"
+  #     fi
       
-#       rm -rf target/nextest/ci/e2e_temp || true
+  #     rm -rf target/nextest/ci/e2e_temp || true
       
-#       exit $RETURN_CODE
-#   cache:
-#     <<: *rust_cache
-#     policy: pull-push
-#   artifacts:
-#     when: always
-#     paths:
-#       - target/nextest/ci/junit_e2e.xml
-#   rules:
-#     - when: on_success
+  #     exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+    policy: pull-push
+  artifacts:
+    when: always
+    paths:
+      - target/nextest/ci/junit_e2e.xml
+  rules:
+    - when: on_success
 
-# e2e_tests_on_failure:
-#   stage: e2e_tests
-#   image: registry.gitlab.com/noojee/dat:latest
-#   script:
-#     - |
-#       echo "previous tests failed, creating skipped e2e tests report"
-#       mkdir -p target/nextest/ci
-#       python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
-#       echo "created skipped e2e tests report"
-#   cache:
-#     <<: *rust_cache
-#   artifacts:
-#     when: always
-#     paths:
-#       - target/nextest/ci/junit_e2e.xml
-#   rules:
-#     - when: on_failure
+e2e_tests_on_failure:
+  stage: e2e_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  script:
+    - |
+      echo "previous tests failed, creating skipped e2e tests report"
+      mkdir -p target/nextest/ci
+      python3 tests/create_skipped_e2e.py ./bdd/src/features target/nextest/ci/junit_e2e.xml
+      echo "created skipped e2e tests report"
+  cache:
+    <<: *rust_cache
+  artifacts:
+    when: always
+    paths:
+      - target/nextest/ci/junit_e2e.xml
+  rules:
+    - when: on_failure
 
 report_job:
   stage: report
@@ -220,6 +220,8 @@ report_job:
       cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
       
       echo "report generation complete"
+  dependencies:
+    - build_job
   artifacts:
     when: always
     paths:
@@ -232,6 +234,22 @@ report_job:
       junit: target/nextest/ci/junit_merged.xml
   rules:
     - when: always
+  needs:
+      - job: unit_tests_job
+        optional: true
+        artifacts: true
+      - job: integration_tests_on_success
+        optional: true
+        artifacts: true
+      - job: integration_tests_on_failure
+        optional: true
+        artifacts: true
+      - job: e2e_tests_on_success
+        optional: true
+        artifacts: true
+      - job: e2e_tests_on_failure
+        optional: true
+        artifacts: true
 
 create-pages:
   stage: deploy
@@ -250,3 +268,5 @@ create-pages:
       - public_test
   rules:
     - when: always
+  needs:
+    - job: report_job
