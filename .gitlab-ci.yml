@@ -41,6 +41,8 @@ unit_tests_job:
         echo "warning: no unit test results found"
       fi
       echo "$RETURN_CODE" > unit_status.txt
+      echo "unit_status.txt:"
+      cat unit_status.txt
       exit $RETURN_CODE
   cache:
     <<: *rust_cache
@@ -82,6 +84,8 @@ integration_tests_job:
         echo "created skipped integration tests report"
         echo "$RETURN_CODE" > integration_status.txt
       fi
+      echo "integration_status.txt:"
+      cat integration_status.txt
       exit $RETURN_CODE
   cache:
     <<: *rust_cache
@@ -92,6 +96,8 @@ integration_tests_job:
       - integration_status.txt
   rules:
     - when: always
+  needs:
+    - job: unit_tests_job
 
 # integration_tests_on_failure:
 #   stage: integration_tests
@@ -156,6 +162,8 @@ e2e_tests_job:
         echo "created skipped e2e tests report"
         echo "$RETURN_CODE" > e2e_status.txt
       fi
+      echo "e2e_status.txt:"
+      cat e2e_status.txt
       exit $RETURN_CODE
   cache:
     <<: *rust_cache
@@ -167,6 +175,8 @@ e2e_tests_job:
       - e2e_status.txt
   rules:
     - when: always
+  needs:
+    - job: integration_tests_job
 
 # e2e_tests_on_failure:
 #   stage: e2e_tests
