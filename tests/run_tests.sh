@@ -134,7 +134,7 @@ if [ -d "$ALLURE_HISTORY" ]; then
     cp -r "$ALLURE_HISTORY"/* "$ALLURE_RESULTS_HISTORY/" 2>/dev/null || true
 fi
 
-allure generate "$ALLURE_RESULTS" -o "$ALLURE_REPORT" --clean
+allure generate "$ALLURE_RESULTS" -o "$ALLURE_REPORT" --clean --single-file
 
 if [ -d "$ALLURE_REPORT_HISTORY" ]; then
     mkdir -p "$ALLURE_RESULTS"

@@ -174,7 +174,8 @@ report_job:
   <<: *allure_cache
   before_script:
     - mkdir -p /tmp/test-results
-    - mkdir -p allure-results allure-history allure-report public/allure-report
+    - mkdir -p allure-results allure-history allure-report
+    #  public/allure-report
     # - chmod -R 777 /tmp/test-results
     # - chmod -R 777 allure-results allure-history allure-report public/allure-report
   script:
@@ -204,7 +205,7 @@ report_job:
         echo "warning: there's no allure-history"
       fi
       
-      allure generate allure-results -o allure-report --clean
+      allure generate allure-results -o allure-report --clean --single-file
       
       if [ -d "allure-report/history" ]; then
         mkdir -p allure-history/
@@ -213,11 +214,11 @@ report_job:
         echo "warning: there's no allure-report/history"
       fi
       
-      cp -r allure-report/* public/allure-report/
+      # cp -r allure-report/* public/allure-report/
       
-      mkdir -p target/nextest/ci/
-      cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml
-      cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
+      # mkdir -p target/nextest/ci/
+      # cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml
+      # cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
       
       echo "report generation complete"
   artifacts:
@@ -225,9 +226,9 @@ report_job:
     paths:
       - allure-report/
       - allure-history/
-      - public/allure-report/
-      - target/nextest/ci/junit_merged.xml
-      - target/nextest/ci/junit_e2e.xml
+      # - public/allure-report/
+      # - target/nextest/ci/junit_merged.xml
+      # - target/nextest/ci/junit_e2e.xml
     reports:
       junit: target/nextest/ci/junit_merged.xml
   rules:
