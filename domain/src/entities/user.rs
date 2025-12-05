@@ -7,6 +7,7 @@ use crate::{dto::commands::user::UserCreationData, entities::password_hash::Pass
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize, Serializer};
 use std::fmt::{Debug, Display, Error, Formatter};
+use std::str::FromStr;
 
 #[derive(Clone, Debug, Copy, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum UserRole {
@@ -31,17 +32,17 @@ impl UserRole {
         }
     }
 
-    pub fn from_str(role_name: &str) -> Result<Self, UserRoleConversionError> {
-        match role_name.to_lowercase().as_str() {
-            "default" => Ok(Self::Default),
-            "ad_agent" => Ok(Self::AdAgent),
-            "moderator" => Ok(Self::Moderator),
-            _ => Err(UserRoleConversionError::new(&format!(
-                "incorrect role_name: '{}'",
-                role_name
-            ))),
-        }
-    }
+    // pub fn from_str(role_name: &str) -> Result<Self, UserRoleConversionError> {
+    //     match role_name.to_lowercase().as_str() {
+    //         "default" => Ok(Self::Default),
+    //         "ad_agent" => Ok(Self::AdAgent),
+    //         "moderator" => Ok(Self::Moderator),
+    //         _ => Err(UserRoleConversionError::new(&format!(
+    //             "incorrect role_name: '{}'",
+    //             role_name
+    //         ))),
+    //     }
+    // }
 
     pub fn to_int(&self) -> usize {
         *self as usize
@@ -53,6 +54,22 @@ impl UserRole {
             Self::AdAgent => "ad_agent",
             Self::Moderator => "moderator",
             Self::System => "system",
+        }
+    }
+}
+
+impl FromStr for UserRole {
+    type Err = UserRoleConversionError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "default" => Ok(Self::Default),
+            "ad_agent" => Ok(Self::AdAgent),
+            "moderator" => Ok(Self::Moderator),
+            _ => Err(UserRoleConversionError::new(&format!(
+                "incorrect role_name: '{}'",
+                s
+            ))),
         }
     }
 }
@@ -256,7 +273,7 @@ impl<ID: Identifier> User<ID> {
         self.password_hash.clone()
     }
     pub fn get_password_created(&self) -> Option<DateTime<Utc>> {
-        self.password_created.clone()
+        self.password_created
     }
     pub fn set_role(&mut self, new_role: UserRole) {
         self.role = new_role

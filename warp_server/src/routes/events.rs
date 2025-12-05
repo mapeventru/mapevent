@@ -66,7 +66,7 @@ pub async fn search_events(
     // let last_page = get_last_page_use_case
     //     .execute(request_id, (filter.pagination.page_size, max_page_size))
     //     .await
-    //     .map_err(|e| AppError(e))?;
+    //     .map_err(AppError)?;
     let result: SearchEventsResults<i32> = search_use_case
         .execute(request_id, (filter, max_radius, max_page_size))
         .await

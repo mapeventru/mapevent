@@ -154,7 +154,7 @@ async fn authenticated_as_user(world: &mut EventCreationWorld) {
                 "{}/GetLastOTP",
                 world.tg_otp_receive.as_ref().unwrap()
             ))
-            .query(&[("otp_request_id", otp_request_id.clone())])
+            .query(&[("otp_request_id", otp_request_id)])
             .send()
             .await
             .expect("every tg response should be 200 OK");

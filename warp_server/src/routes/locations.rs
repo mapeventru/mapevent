@@ -49,7 +49,7 @@ pub async fn create_location(
             create_use_case
                 .execute(request_id, (request, user, min_user_post_score))
                 .await
-                .map_err(|e| AppError(e))?
+                .map_err(AppError)?
         }
         Ok(_) => {
             let err = ErrorHandlingUtils::not_found_error("user-creator not found", None);
@@ -64,7 +64,7 @@ pub async fn create_location(
     let location_option = find_use_case
         .execute(request_id, location_id)
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     match location_option {
         Some(location) => Ok(Json(location)),
@@ -88,7 +88,7 @@ pub async fn find_location_by_id(
     let location_option = find_use_case
         .execute(request_id, location_id)
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     match location_option {
         Some(location) => Ok(Json(location)),
@@ -120,7 +120,7 @@ pub async fn get_locations(
             ),
         )
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
     let response = LocationsResponse { locations };
     Ok(Json(response))
 }

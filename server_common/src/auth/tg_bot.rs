@@ -34,7 +34,10 @@ impl TelegramOTPService {
 
         let test_user_name = std::env::var("TEST_USER_NAME").unwrap();
         let test_user_chat_id_raw = std::env::var("TEST_USER_CHAT_ID").unwrap();
-        let test_user_chat_id = i64::from_str_radix(test_user_chat_id_raw.as_str(), 10).unwrap();
+        // let test_user_chat_id = i64::from_str_radix(test_user_chat_id_raw.as_str(), 10).unwrap();
+        let test_user_chat_id = test_user_chat_id_raw
+            .parse::<i64>()
+            .expect("TEST_USER_CHAT_ID should be integer");
         let test_user_tg_account = TgAccount::new(&test_user_name).unwrap();
 
         let service = Self {
@@ -136,7 +139,7 @@ impl TelegramOTPService {
         if let Some(pending_otp) = pending_otp_option {
             if pending_otp.otp_code == otp_code {
                 let user_id = pending_otp.user_id.clone();
-                let user_role = pending_otp.user_role.clone();
+                let user_role = pending_otp.user_role;
                 self.remove_otp(tg_account, otp_request_id.as_ref()).await;
                 return Ok((user_id, user_role));
             } else {

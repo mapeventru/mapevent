@@ -196,7 +196,7 @@ impl AuthService {
             id: user.get_id().clone(),
             role: user.get_role(),
             password_hash: password_hash.clone(),
-            password_created: password_created.clone(),
+            password_created,
             tries_left: Default::default(),
             password_login_ban_start_time: Default::default(),
         });
@@ -259,7 +259,7 @@ impl AuthService {
             }),
             Err(_) => {
                 let err = ErrorHandlingUtils::application_error("JWT generation error", None);
-                return Err(err);
+                Err(err)
             }
         }
     }
@@ -294,7 +294,7 @@ impl AuthService {
                     }
                     None => {
                         let err = ErrorHandlingUtils::forbidden_error("user not found");
-                        return Err(err);
+                        Err(err)
                     }
                 }
             }
@@ -361,12 +361,12 @@ impl AuthService {
             Ok(false) => {
                 user.tries_left.0 -= 1;
                 let err = ErrorHandlingUtils::forbidden_error("password mismatch");
-                return Err(err);
+                Err(err)
             }
             Ok(true) => self.generate_jwt(id, role, password_created).await,
             Err(_) => {
                 let err = ErrorHandlingUtils::application_error("Can't compare passwords", None);
-                return Err(err);
+                Err(err)
             }
         }
     }

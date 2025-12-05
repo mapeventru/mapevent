@@ -119,10 +119,5 @@ pub async fn auth_middleware(
 fn extract_token_from_headers(headers: &HeaderMap) -> Option<String> {
     let auth_header = headers.get("authorization")?.to_str().ok()?;
     debug!("auth_header: {}", auth_header);
-
-    if auth_header.starts_with("Bearer ") {
-        Some(auth_header[7..].to_string())
-    } else {
-        None
-    }
+    auth_header.strip_prefix("Bearer ").map(|s| s.to_owned())
 }

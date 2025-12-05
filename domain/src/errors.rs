@@ -79,14 +79,14 @@ impl ErrorHandlingUtils {
         ApiError {
             code: StatusCode::InvalidRequestData,
             message: invalid_request_data_message,
-            error: error,
+            error,
         }
     }
     pub fn unauthorized_error(error_message: &str) -> ApiError {
         let unauthorized_message = format!("Error: not authenticated: ({})", error_message);
         ApiError {
             code: StatusCode::Unauthorized,
-            message: String::from(unauthorized_message),
+            message: unauthorized_message,
             error: None,
         }
     }
@@ -94,7 +94,7 @@ impl ErrorHandlingUtils {
         let forbidden_message = format!("Error: resource not allowed ({})", error_message);
         ApiError {
             code: StatusCode::Forbidden,
-            message: String::from(forbidden_message),
+            message: forbidden_message,
             error: None,
         }
     }
@@ -102,7 +102,7 @@ impl ErrorHandlingUtils {
         let forbidden_message = format!("Error: too many requests ({})", error_message);
         ApiError {
             code: StatusCode::TooManyRequests,
-            message: String::from(forbidden_message),
+            message: forbidden_message,
             error: None,
         }
     }

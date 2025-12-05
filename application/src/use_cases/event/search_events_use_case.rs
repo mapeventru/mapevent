@@ -82,10 +82,10 @@ where
         };
         let current_page_number = pagination_sanitized.get_current_page();
         let filter_sanitized = EventFilterSanitized {
-            datetime_filter: datetime_filter,
+            datetime_filter,
             coordinate_filter: sanitized_coordinate_filter,
-            category_filter: category_filter,
-            location_filter: location_filter,
+            category_filter,
+            location_filter,
             pagination: pagination_sanitized,
         };
         let result_events = self.event_repository.search_events(&filter_sanitized).await;

@@ -49,7 +49,7 @@ pub async fn create_organizer(
             create_use_case
                 .execute(request_id, (request, user, min_user_post_score))
                 .await
-                .map_err(|e| AppError(e))?
+                .map_err(AppError)?
         }
         Ok(_) => {
             let err = ErrorHandlingUtils::not_found_error("user-creator not found", None);
@@ -64,7 +64,7 @@ pub async fn create_organizer(
     let organizer_option = find_use_case
         .execute(request_id, organizer_id)
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     match organizer_option {
         Some(organizer) => Ok(Json(organizer)),
@@ -88,7 +88,7 @@ pub async fn find_organizer_by_id(
     let organizer_option = find_use_case
         .execute(request_id, organizer_id)
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     match organizer_option {
         Some(organizer) => Ok(Json(organizer)),
@@ -120,7 +120,7 @@ pub async fn get_organizers(
             ),
         )
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
     let response = OrganizersResponse { organizers };
     Ok(Json(response))
 }

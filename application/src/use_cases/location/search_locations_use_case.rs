@@ -89,12 +89,10 @@ impl<'a, 'b, ID: Identifier, R: LocationRepository<ID>, L: Logger>
         let search_result = self.repository.search(&address, pagination_sanitized).await;
         match search_result {
             Ok(locations) => {
-                if locations.len() > 0 {
-                    self.logger
-                        .info(request_id, &format!("Locations has been found"));
+                if !locations.is_empty() {
+                    self.logger.info(request_id, "Locations has been found");
                 } else {
-                    self.logger
-                        .info(request_id, &format!("Locations hasn't been found"));
+                    self.logger.info(request_id, "Locations hasn't been found");
                 }
                 // let search_result = LocationSearchResult {
                 //     locations,

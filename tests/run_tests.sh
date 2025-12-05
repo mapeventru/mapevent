@@ -20,7 +20,7 @@ run_tests() {
     local package=$2
     local test_name_filter=$3
     
-    echo "Running $test_type tests..."
+    echo "running $test_type tests..."
     local ret_code=0
 
     if [ "$test_type" = "e2e" ]; then
@@ -34,9 +34,9 @@ run_tests() {
         if [ -d "$E2E_RESULTS_DIR" ] && [ "$(ls -A $E2E_RESULTS_DIR/*_e2e.xml 2>/dev/null)" ]; then
             ./merge_e2e_xml.py "$E2E_RESULTS_DIR" "$ORIGIN_FOLDER/junit_e2e.xml"
             JUNIT_FILES+=("$ORIGIN_FOLDER/junit_e2e.xml")
-            echo "Saved merged E2E tests to $ORIGIN_FOLDER/junit_e2e.xml"
+            echo "saved merged e2e tests to $ORIGIN_FOLDER/junit_e2e.xml"
         else
-            echo "Warning: No E2E test results found"
+            echo "warning: no e2e test results found"
         fi
     else
         cargo nextest run --release --package "$package" --tests --test-threads 2 --profile ci -- "$test_name_filter"
@@ -47,13 +47,12 @@ run_tests() {
         if [ -f "$ORIGIN_FOLDER/junit.xml" ]; then
             mv "$ORIGIN_FOLDER/junit.xml" "$junit_file"
             JUNIT_FILES+=("$junit_file")
-            echo "Saved $test_type tests to $junit_file"
+            echo "saved $test_type tests to $junit_file"
         else
-            echo "Warning: No test results found for $test_type tests"
+            echo "warning: no test results found for $test_type tests"
         fi
     fi
     
-    # Track failed tests
     if [ $ret_code -ne 0 ]; then
         FAILED_TESTS+=("$test_type")
         RET_CODE=$ret_code
@@ -63,7 +62,7 @@ run_tests() {
 }
 
 create_skipped_integration() {
-    echo "Unit tests failed, creating skipped integration tests report..."
+    echo "unit tests failed, creating skipped integration tests report..."
     cargo nextest list --release --package tests --tests integration_tests --message-format json > "$ORIGIN_FOLDER/skipped.json"
     python3 skipper.py "$ORIGIN_FOLDER/skipped.json" "$ORIGIN_FOLDER/junit_integration.xml"
     
@@ -74,64 +73,62 @@ create_skipped_integration() {
 }
 
 create_skipped_e2e() {
-    echo "Previous tests failed, creating skipped E2E tests report..."
+    echo "previous tests failed, creating skipped e2e tests report..."
     python3 create_skipped_e2e.py ../bdd/src/features "$ORIGIN_FOLDER/junit_e2e.xml"
     
     if [ -f "$ORIGIN_FOLDER/junit_e2e.xml" ]; then
         JUNIT_FILES+=("$ORIGIN_FOLDER/junit_e2e.xml")
-        echo "Created skipped E2E tests report"
+        echo "created skipped e2e tests report"
     fi
 }
 
-# Run unit tests
+##### RUN
 run_tests "unit" "tests" "unit_tests"
 UNIT_STATUS=$?
 
-# Run integration tests based on unit test results
 if [ $UNIT_STATUS -eq 0 ]; then
     run_tests "integration" "tests" "integration_tests"
     INTEGRATION_STATUS=$?
 else
-    echo "Unit tests failed, skipping integration test execution"
+    echo "unit tests failed, skipping integration test execution"
     create_skipped_integration
-    INTEGRATION_STATUS=0  # Set to 0 since we're creating a skipped report
+    INTEGRATION_STATUS=0
 fi
 
-# Run E2E tests based on previous test results
 if [ $UNIT_STATUS -eq 0 ] && [ $INTEGRATION_STATUS -eq 0 ]; then
     run_tests "e2e" "e2e" "e2e_tests"
     E2E_STATUS=$?
 else
-    echo "Previous tests failed, skipping E2E test execution"
+    echo "previous tests failed, skipping e2e test execution"
     create_skipped_e2e
-    E2E_STATUS=0  # Set to 0 since we're creating a skipped report
+    E2E_STATUS=0
 fi
 
-# Check if any tests failed
 if [ ${#FAILED_TESTS[@]} -gt 0 ]; then
-    echo "WARNING: The following test stages failed: ${FAILED_TESTS[*]}"
-    echo "Created skipped reports for subsequent test stages"
+    echo "WARNING: following test stages failed: ${FAILED_TESTS[*]}"
+    echo "created skipped reports for these test stages"
 fi
 
-# Process results and generate Allure report
+##### CONVERT
 MERGED_JUNIT="$ORIGIN_FOLDER/junit_merged.xml"
 
 if [ ${#JUNIT_FILES[@]} -gt 0 ]; then
-    echo "Merging junit files: ${JUNIT_FILES[*]}"
-    
+    echo "merging junit files: ${JUNIT_FILES[*]}"
+
     ./merge_junit.py "${JUNIT_FILES[@]}" "$MERGED_JUNIT"
     
     ./convert_junit.py "$MERGED_JUNIT" "$ALLURE_RESULTS/junit.xml"
     
-    echo "Cleaning up"
+    echo "cleaning up"
     rm -f "$ORIGIN_FOLDER"/junit_*.xml
     rm -f "$ORIGIN_FOLDER/skipped.json"
     rm -rf "$E2E_RESULTS_DIR"
 else
-    echo "Error: No test results found!"
+    echo "error: no test results found!"
     exit 1
 fi
 
+#### REPORT
 if [ -d "$ALLURE_HISTORY" ]; then
     mkdir -p "$ALLURE_RESULTS_HISTORY"
     cp -r "$ALLURE_HISTORY"/* "$ALLURE_RESULTS_HISTORY/" 2>/dev/null || true
@@ -146,7 +143,6 @@ fi
 
 allure open "$ALLURE_REPORT"
 
-# Exit with appropriate code
 if [ $RET_CODE -ne 0 ]; then
     exit $RET_CODE
 fi

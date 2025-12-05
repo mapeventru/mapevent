@@ -28,11 +28,11 @@ pub async fn create_subscription(
     let logger = LogLogger::new(rate).unwrap();
     let subscription_repository = &*state.subscription_repository.read().await;
     let use_case = CreateSubscriptionUseCase::new(subscription_repository, &logger);
-    let user_id = UserID::from_str(&raw_user_id).map_err(|e| AppError(e))?;
+    let user_id = UserID::from_str(&raw_user_id).map_err(AppError)?;
     let sub_id = use_case
         .execute(request_id, (creation_request, operator_id, user_id))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     let response = sub_id;
     Ok(Json(response))
@@ -56,14 +56,14 @@ pub async fn search_subscriptions(
     let last_page = get_last_page_use_case
         .execute(request_id, (request.pagination.page_size, max_page_size))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
     let subscriptions = search_use_case
         .execute(
             request_id,
             (request, operator_role, operator_id, max_page_size),
         )
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     let pagination = PaginationResponse {
         current_page,
@@ -88,13 +88,13 @@ pub async fn delete_subscription(
     let subscription_repository = &*state.subscription_repository.read().await;
     let remove_use_case = RemoveSubscriptionUseCase::new(subscription_repository, &logger);
 
-    let user_id = UserID::<i32>::from_str(&user_id).map_err(|e| AppError(e))?;
-    let sub_id = SubscriptionID::<i32>::from_str(&sub_id).map_err(|e| AppError(e))?;
+    let user_id = UserID::<i32>::from_str(&user_id).map_err(AppError)?;
+    let sub_id = SubscriptionID::<i32>::from_str(&sub_id).map_err(AppError)?;
 
     let user_id = remove_use_case
         .execute(request_id, (sub_id, operator_role, operator_id, user_id))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     let response = user_id;
     Ok(Json(response))

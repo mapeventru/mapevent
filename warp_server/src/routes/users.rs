@@ -28,12 +28,12 @@ pub async fn edit_user(
     let user_repository = &*state.user_repository.read().await;
     let edit_use_case = EditUserUseCase::new(user_repository, &logger);
 
-    let user_id = UserID::from_str(&raw_user_id).map_err(|e| AppError(e))?;
+    let user_id = UserID::from_str(&raw_user_id).map_err(AppError)?;
 
     let user_id = edit_use_case
         .execute(request_id, (operator_id, user_role, user_id, edit_request))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     let response = user_id;
     Ok(Json(response))
@@ -51,12 +51,12 @@ pub async fn find_user(
     let user_repository = &*state.user_repository.read().await;
     let find_use_case = FindUserUseCase::new(user_repository, &logger);
 
-    let user_id = UserID::<i32>::from_str(&user_id).map_err(|e| AppError(e))?;
+    let user_id = UserID::<i32>::from_str(&user_id).map_err(AppError)?;
 
     let user_option = find_use_case
         .execute(request_id, (operator_id, user_role, user_id))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     match user_option {
         Some(user) => Ok(Json(user)),
@@ -79,12 +79,12 @@ pub async fn delete_user(
     let user_repository = &*state.user_repository.read().await;
     let remove_use_case = RemoveUserUseCase::new(user_repository, &logger);
 
-    let user_id = UserID::<i32>::from_str(&user_id).map_err(|e| AppError(e))?;
+    let user_id = UserID::<i32>::from_str(&user_id).map_err(AppError)?;
 
     let user_id = remove_use_case
         .execute(request_id, (operator_id, user_role, user_id))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     let response = user_id;
     Ok(Json(response))

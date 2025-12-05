@@ -83,12 +83,10 @@ impl<'a, 'b, ID: Identifier, R: OrganizerRepository<ID>, L: Logger>
         let search_result = self.repository.search(&name, pagination_sanitized).await;
         match search_result {
             Ok(organizers) => {
-                if organizers.len() > 0 {
-                    self.logger
-                        .info(request_id, &format!("Organizers has been found"));
+                if !organizers.is_empty() {
+                    self.logger.info(request_id, "Organizers has been found");
                 } else {
-                    self.logger
-                        .info(request_id, &format!("Organizers hasn't been found"));
+                    self.logger.info(request_id, "Organizers hasn't been found");
                 }
                 // let search_result = OrganizerSearchResult {
                 //     organizers,

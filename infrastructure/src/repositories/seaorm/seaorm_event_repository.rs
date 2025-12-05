@@ -237,7 +237,6 @@ impl EventRepository<i32> for SeaormEventRepository {
             start_datetime: Set(event.get_start_datetime().fixed_offset()),
             end_datetime: Set(event.get_end_datetime().fixed_offset()),
             image_path: Set(event.get_image_path().to_owned()),
-            ..Default::default()
         };
         let updated_event = new_event_active_model.update(&transaction).await?;
         EventCategories::delete_many()
@@ -431,7 +430,6 @@ impl EventRepository<i32> for SeaormEventRepository {
 
         // let db_events_with_count: Vec<EventWithCount>;
         // let db_events: Vec<events::Model>;
-        let last_page_number;
         let offset = filter.pagination.get_offset();
         let limit = filter.pagination.get_page_size();
 
@@ -579,17 +577,16 @@ impl EventRepository<i32> for SeaormEventRepository {
         //         .await?;
         // }
 
-        // Calculate last page number
-        if db_events_with_count.is_empty() {
-            last_page_number = 0;
+        let last_page_number = if db_events_with_count.is_empty() {
+            0
         } else {
             let total_count = db_events_with_count[0].total_count as u64;
-            last_page_number = if total_count == 0 {
+            if total_count == 0 {
                 0
             } else {
                 (total_count as f64 / limit as f64).ceil() as u64
-            };
-        }
+            }
+        };
 
         let mut events = vec![];
         for db_event in db_events_with_count {

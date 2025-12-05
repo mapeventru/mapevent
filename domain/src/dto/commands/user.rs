@@ -13,7 +13,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 // use argon2::PasswordHash;
 use optional_struct::optional_struct;
-use std::marker::PhantomData;
+use std::{marker::PhantomData, str::FromStr};
 
 #[derive(Clone)]
 #[optional_struct]

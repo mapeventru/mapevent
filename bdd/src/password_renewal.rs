@@ -136,7 +136,7 @@ async fn authenticated_as_user(world: &mut PasswordRenewalWorld) {
                 "{}/GetLastOTP",
                 world.tg_otp_receive.as_ref().unwrap()
             ))
-            .query(&[("otp_request_id", otp_request_id.clone())])
+            .query(&[("otp_request_id", otp_request_id)])
             .send()
             .await
             .expect("every tg response should be 200 OK");
@@ -297,7 +297,7 @@ async fn authenticated_as_user_updated(world: &mut PasswordRenewalWorld) {
                 "{}/GetLastOTP",
                 world.tg_otp_receive.as_ref().unwrap()
             ))
-            .query(&[("otp_request_id", otp_request_id.clone())])
+            .query(&[("otp_request_id", otp_request_id)])
             .send()
             .await
             .expect("every tg response should be 200 OK");

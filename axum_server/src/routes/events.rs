@@ -50,12 +50,12 @@ pub async fn search_events(
     // let last_page = get_last_page_use_case
     //     .execute(request_id, (filter.pagination.page_size, max_page_size))
     //     .await
-    //     .map_err(|e| AppError(e))?;
+    //     .map_err(AppError)?;
 
     let results = search_use_case
         .execute(request_id, (filter, max_radius, max_page_size))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     // let pagination = PaginationResponse {
     //     // page_size: search_results.page_size,
@@ -88,7 +88,7 @@ pub async fn create_event(
             create_use_case
                 .execute(request_id, (creation_request, user, min_user_post_score))
                 .await
-                .map_err(|e| AppError(e))?
+                .map_err(AppError)?
         }
         Ok(_) => {
             let err = ErrorHandlingUtils::not_found_error("user-creator not found", None);
@@ -111,7 +111,7 @@ pub async fn edit_event(
     Path(event_id): Path<String>,
     Json(edit_request): Json<EventEditRequest>,
 ) -> Result<Json<EventID<i32>>, AppError> {
-    let event_id = EventID::from_str(&event_id).map_err(|e| AppError(e))?;
+    let event_id = EventID::from_str(&event_id).map_err(AppError)?;
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
     let logger = LogLogger::new(rate).unwrap();
     let event_repository = &*state.event_repository.read().await;
@@ -163,7 +163,7 @@ pub async fn get_categories(
     let categories = use_case
         .execute(request_id, ())
         .await
-        .map_err(|e| AppError(e))?
+        .map_err(AppError)?
         .inner
         .into_iter()
         .map(|i| CategoryItem { id: i.0, name: i.1 })
@@ -182,12 +182,12 @@ pub async fn find_event(
     let event_repository = &*state.event_repository.read().await;
     let find_use_case = FindEventUseCase::new(event_repository, &logger);
 
-    let event_id = EventID::from_str(&event_id).map_err(|e| AppError(e))?;
+    let event_id = EventID::from_str(&event_id).map_err(AppError)?;
 
     let event_option = find_use_case
         .execute(request_id, event_id)
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     match event_option {
         Some(event) => Ok(Json(event)),
@@ -209,13 +209,13 @@ pub async fn delete_event(
     let event_repository = &*state.event_repository.read().await;
     let remove_use_case = RemoveEventUseCase::new(event_repository, &logger);
 
-    let event_id = EventID::from_str(&event_id).map_err(|e| AppError(e))?;
+    let event_id = EventID::from_str(&event_id).map_err(AppError)?;
 
     println!("user_role: {:?}", user_role);
     let event_id = remove_use_case
         .execute(request_id, (user_role, event_id))
         .await
-        .map_err(|e| AppError(e))?;
+        .map_err(AppError)?;
 
     let response = event_id;
     Ok(Json(response))

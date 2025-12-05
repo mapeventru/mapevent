@@ -7,6 +7,8 @@ use mockall::automock;
 use mockall::predicate::*;
 use std::error::Error;
 
+type SearchEventsResult<ID> = (Vec<Event<ID>>, u64);
+
 #[automock]
 #[async_trait]
 pub trait EventRepository<ID>: Send + Sync
@@ -39,7 +41,7 @@ where
     async fn search_events<'a>(
         &self,
         filter: &'a EventFilterSanitized<ID>,
-    ) -> Result<(Vec<Event<ID>>, u64), Box<dyn Error + Send + Sync>>;
+    ) -> Result<SearchEventsResult<ID>, Box<dyn Error + Send + Sync>>;
     async fn withdraw_event(
         &self,
         id: EventID<ID>,
