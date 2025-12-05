@@ -42,7 +42,7 @@ unit_tests_job:
       fi
       echo "$RETURN_CODE" > unit_status.txt
       echo "unit_status.txt:"
-      cat unit_status.txt
+      cat "unit_status.txt"
       exit $RETURN_CODE
   cache:
     <<: *rust_cache
@@ -63,7 +63,7 @@ integration_tests_job:
     - export CARGO_HOME=$(pwd)/cargo
   script:
     - |
-      if [ -f "unit_status.txt" ] && grep -q "unit_success" unit_status.txt; then
+      if [[ -f "unit_status.txt" && $(cat "unit_status.txt") == "0" ]]; then
         echo "running integration tests"
         RETURN_CODE=0
         cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
@@ -135,8 +135,7 @@ e2e_tests_job:
     - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
   script:
     - |
-      if [ -f "integration_status.txt" ] && grep -q "integration_success" integration_status.txt; then
-        # mkdir -p target/nextest/ci
+      if [[ -f "integration_status.txt" && $(cat "integration_status.txt") == "0" ]]; then
         mkdir -p e2e_temp
         
         echo "running e2e tests"
