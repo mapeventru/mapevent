@@ -1,6 +1,11 @@
 #!/bin/bash
 
-cd ..
+set -ex
+
+# cd ..
+
+cargo fmt -- --check
+cargo clippy -- -D warnings
 
 ORIGIN_FOLDER="target/nextest/ci"
 BDD_JUNIT_TEST_PATH="target/nextest/ci/e2e_temp"
@@ -143,6 +148,8 @@ if [ -d "$ALLURE_REPORT_HISTORY" ]; then
     mkdir -p "$ALLURE_RESULTS"
     cp -r "$ALLURE_REPORT_HISTORY" "$ALLURE_RESULTS/"
 fi
+
+ls "$ALLURE_RESULTS"
 
 allure open "$ALLURE_REPORT"
 
