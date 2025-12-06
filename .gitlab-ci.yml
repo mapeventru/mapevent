@@ -126,13 +126,13 @@ e2e_tests_job:
     - rustc --version
     - cargo --version
     - export CARGO_HOME=$(pwd)/cargo
-    - export TG_BOT_TOKEN=${TG_BOT_TOKEN}
-    - export TG_SERVER=${TG_SERVER}
-    - export BDD_JUNIT_TEST_PATH=${BDD_JUNIT_TEST_PATH}
-    - export BDD_FEATURES_PATH=${BDD_FEATURES_PATH}
-    - export BDD_USER_PASSWORD=${BDD_USER_PASSWORD}
-    - export BDD_UPDATED_USER_PASSWORD=${BDD_UPDATED_USER_PASSWORD}
-    - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
+    # - export TG_BOT_TOKEN=${TG_BOT_TOKEN}
+    # - export TG_SERVER=${TG_SERVER}
+    # - export BDD_JUNIT_TEST_PATH=${BDD_JUNIT_TEST_PATH}
+    # - export BDD_FEATURES_PATH=${BDD_FEATURES_PATH}
+    # - export BDD_USER_PASSWORD=${BDD_USER_PASSWORD}
+    # - export BDD_UPDATED_USER_PASSWORD=${BDD_UPDATED_USER_PASSWORD}
+    # - export BDD_TG_ACCOUNT=${BDD_TG_ACCOUNT}
   script:
     - |
       if [[ -f "integration_status.txt" && $(cat "integration_status.txt") == "0" ]]; then
