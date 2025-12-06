@@ -1,4 +1,6 @@
 stages:
+  # - fmt
+  # - lint
   - unit_tests
   - integration_tests
   - e2e_tests
@@ -19,6 +21,39 @@ stages:
     paths:
       - allure-history/
     policy: pull-push
+
+
+# fmt_job:
+#   stage: fmt
+#   image: registry.gitlab.com/noojee/dat:latest
+#   before_script:
+#     - rustc --version
+#     - cargo --version
+#     - export CARGO_HOME=$(pwd)/cargo
+#   script:
+#     - |
+#       cargo fmt -- --check
+#   cache:
+#     <<: *rust_cache
+#   rules:
+#     - when: always
+
+
+# lint_job:
+#   stage: lint
+#   image: registry.gitlab.com/noojee/dat:latest
+#   before_script:
+#     - rustc --version
+#     - cargo --version
+#     - export CARGO_HOME=$(pwd)/cargo
+#   script:
+#     - |
+#       cargo clippy -- -D warnings
+#   cache:
+#     <<: *rust_cache
+#   rules:
+#     - when: on_success
+
 
 unit_tests_job:
   stage: unit_tests
@@ -53,6 +88,7 @@ unit_tests_job:
       - unit_status.txt
   rules:
     - when: always
+    # - when: on_success
 
 integration_tests_job:
   stage: integration_tests
@@ -246,17 +282,19 @@ report_job:
       # cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml
       # cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
       
+      head -n 10 allure-results/junit.xml
       echo "report generation complete"
   artifacts:
     when: always
     paths:
+      - allure-results/
       - allure-report/
       - allure-history/
       # - public/allure-report/
       # - target/nextest/ci/junit_merged.xml
       # - target/nextest/ci/junit_e2e.xml
-    reports:
-      junit: target/nextest/ci/junit_merged.xml
+    # reports:
+    #   junit: target/nextest/ci/junit_merged.xml
   rules:
     - when: always
   needs:
@@ -275,6 +313,7 @@ create-pages:
   before_script:
     - mkdir -p public_test
   script:
+    - head -n 10 allure-results/junit.xml
     - cp -r allure-report/* public_test/ || echo "no existing report found"
   artifacts:
     paths:
