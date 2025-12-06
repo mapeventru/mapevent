@@ -1,6 +1,6 @@
 stages:
-  # - fmt
-  # - lint
+  - fmt
+  - lint
   - unit_tests
   - integration_tests
   - e2e_tests
@@ -23,36 +23,36 @@ stages:
     policy: pull-push
 
 
-# fmt_job:
-#   stage: fmt
-#   image: registry.gitlab.com/noojee/dat:latest
-#   before_script:
-#     - rustc --version
-#     - cargo --version
-#     - export CARGO_HOME=$(pwd)/cargo
-#   script:
-#     - |
-#       cargo fmt -- --check
-#   cache:
-#     <<: *rust_cache
-#   rules:
-#     - when: always
+fmt_job:
+  stage: fmt
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      cargo fmt -- --check
+  cache:
+    <<: *rust_cache
+  rules:
+    - when: always
 
 
-# lint_job:
-#   stage: lint
-#   image: registry.gitlab.com/noojee/dat:latest
-#   before_script:
-#     - rustc --version
-#     - cargo --version
-#     - export CARGO_HOME=$(pwd)/cargo
-#   script:
-#     - |
-#       cargo clippy -- -D warnings
-#   cache:
-#     <<: *rust_cache
-#   rules:
-#     - when: on_success
+lint_job:
+  stage: lint
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      cargo clippy -- -D warnings
+  cache:
+    <<: *rust_cache
+  rules:
+    - when: on_success
 
 
 unit_tests_job:
@@ -87,8 +87,8 @@ unit_tests_job:
       - junit_unit.xml
       - unit_status.txt
   rules:
-    - when: always
-    # - when: on_success
+    # - when: always
+    - when: on_success
 
 
 integration_tests_job:
