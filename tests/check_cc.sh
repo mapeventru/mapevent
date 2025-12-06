@@ -2,8 +2,6 @@
 
 set -euo pipefail
 
-cd ..
-
 IGNORE_FILE="tests/.cc_ignore"
 OUTPUT_DIR="cc_analysis_results"
 TEMP_OUTPUT_FILE="${OUTPUT_DIR}/high_cc_functions.txt"
@@ -56,24 +54,24 @@ mkdir -p "$OUTPUT_DIR"
 
 MEMBERS=()
 
-if command -v cargo >/dev/null 2>&1; then
-    if command -v jq >/dev/null 2>&1; then
+if command -v cargo >/dev/null; then
+    if command -v jq >/dev/null; then
         while IFS= read -r member; do
             member_name=$(basename "$member" | cut -d'#' -f1)
             MEMBERS+=("$member_name")
-        done < <(cargo metadata --format-version 1 --no-deps 2>/dev/null | 
-                 jq -r '.workspace_members[]' 2>/dev/null || true)
+        done < <(cargo metadata --format-version 1 --no-deps | 
+                 jq -r '.workspace_members[]' || true)
     fi
 fi
 
 if [ ${#MEMBERS[@]} -eq 0 ]; then
     echo "  Failed to parse Cargo.toml"
+    exit 1
+    # MEMBERS=("domain" "application" "infrastructure" "axum_server" "bdd" "tests" "server_common")
 fi
-# MEMBERS=("domain" "application" "infrastructure" "axum_server" "bdd" "tests" "server_common")
 
 echo "Found ${#MEMBERS[@]} members: ${MEMBERS[*]}"
 echo ""
-# MEMBERS=("server_common")
 
 
 for MEMBER in "${MEMBERS[@]}"; do
@@ -103,7 +101,7 @@ def traverse($path; $obj):
     end,
     ($obj.spaces[]? | traverse(if $path == "" then $obj.name else "\($path)::\($obj.name)" end; .));
 traverse(""; .)
-' "$JSON_FILE" >> "$TEMP_OUTPUT_FILE" 2>/dev/null || true
+' "$JSON_FILE" >> "$TEMP_OUTPUT_FILE" || true
     done
 
     rm -r "$OUTPUT_DIR"
