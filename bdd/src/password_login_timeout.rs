@@ -63,7 +63,7 @@ async fn system_initialized(world: &mut PasswordLoginTimeoutWorld) {
     let mut auth_service: AuthService =
         AuthService::new(JWTService::new().unwrap(), telegram_service);
     let client = reqwest::Client::new();
-    let password_login_timeout = Duration::from_secs(6);
+    let password_login_timeout = Duration::from_secs(10);
     auth_service.set_password_login_ban_timeout(
         TimeDelta::from_std(password_login_timeout).expect("should convert"),
     );

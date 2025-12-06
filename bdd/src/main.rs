@@ -33,6 +33,8 @@ async fn run_bdd_test<W>(
         .await;
 }
 
+use std::env;
+
 #[tokio::main]
 async fn main() {
     dotenv::dotenv().ok();
@@ -41,6 +43,10 @@ async fn main() {
             std::env::var("BDD_JUNIT_TEST_PATH").expect("BDD_JUNIT_TEST_PATH should be set");
         PathBuf::from(bdd_junit_test_path_raw)
     };
+    eprintln!("bdd_junit_test_path: {:?}", bdd_junit_test_path);
+    eprintln!("bdd_junit_test_path: {:?}", bdd_junit_test_path);
+    eprintln!("cwd: {:?}", env::current_dir().unwrap());
+    eprintln!("cwd: {:?}", env::current_dir().unwrap());
     let bdd_features_path = {
         let bdd_features_path_raw =
             std::env::var("BDD_FEATURES_PATH").expect("BDD_FEATURES_PATH should be set");

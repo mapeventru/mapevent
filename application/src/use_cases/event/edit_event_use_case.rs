@@ -3,8 +3,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use domain::{
     dto::{commands::event::OptionalEventCreationData, requests::event::EventEditRequest},
-    entities::
-    {
+    entities::{
         event::{Event, EventStatus},
         identifiers::{EventID, Identifier, UserID},
         user::UserRole,
@@ -138,7 +137,7 @@ fn update_event<ID: Identifier>(
     edit_data: OptionalEventCreationData<ID>,
     user_role: UserRole,
 ) -> Result<(), ApiError> {
-    if let Some(new_status) = edit_data.status.clone() {
+    if let Some(new_status) = edit_data.status {
         update_event_status(event, new_status, user_role)?;
     } else {
         event.set_status(EventStatus::OnModeration);

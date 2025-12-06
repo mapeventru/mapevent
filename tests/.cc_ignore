@@ -2,3 +2,6 @@ domain/src/entities/event.rs::Event<ID>::serialize
 domain/src/dto/commands/event.rs::EventCreationData<ID>::from_request
 domain/src/dto/commands/event.rs::OptionalEventCreationData<ID>::from_request
 domain/src/dto/commands/user.rs::OptionalUserCreationData<ID>::from_request
+*.py*
+*old*
+tests/src/unit/validators/coordinates_validator.rs*

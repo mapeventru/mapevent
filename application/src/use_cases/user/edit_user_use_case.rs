@@ -77,7 +77,7 @@ fn update_user<ID: Identifier>(
     edit_data: OptionalUserCreationData<ID>,
     operator_role: UserRole,
 ) -> Result<(), ApiError> {
-    if let Some(new_role) = edit_data.role.clone() {
+    if let Some(new_role) = edit_data.role {
         update_user_role(user, new_role, operator_role)?;
     }
     update_user_non_privileged(user, edit_data);

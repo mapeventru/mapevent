@@ -1,14 +1,19 @@
 #!/bin/bash
 
-ORIGIN_FOLDER="../target/nextest/ci"
-ALLURE_RESULTS="../allure/allure-results"
-ALLURE_HISTORY="../allure/allure-history/"
+cd ..
+
+ORIGIN_FOLDER="target/nextest/ci"
+BDD_JUNIT_TEST_PATH="target/nextest/ci/e2e_temp"
+SCRIPT_BDD_JUNIT_TEST_PATH="target/nextest/ci/e2e_temp"
+ALLURE_RESULTS="allure/allure-results"
+ALLURE_HISTORY="allure/allure-history/"
 ALLURE_RESULTS_HISTORY="$ALLURE_RESULTS/history/"
-ALLURE_REPORT="../allure/allure-report"
+ALLURE_REPORT="allure/allure-report"
 ALLURE_REPORT_HISTORY="$ALLURE_REPORT/history"
-E2E_RESULTS_DIR="../target/nextest/ci/e2e_temp"
+E2E_RESULTS_DIR="target/nextest/ci/e2e_temp"
 
 mkdir -p "$ORIGIN_FOLDER"
+mkdir -p "$BDD_JUNIT_TEST_PATH"
 mkdir -p "$E2E_RESULTS_DIR"
 
 declare -a JUNIT_FILES=()
@@ -24,15 +29,13 @@ run_tests() {
     local ret_code=0
 
     if [ "$test_type" = "e2e" ]; then
-        cd ..
+        export BDD_JUNIT_TEST_PATH
         cargo run --bin bdd --release
         ret_code=$?
-        cd tests
         
-        find "$ORIGIN_FOLDER" -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} "$E2E_RESULTS_DIR/" \;
-        
-        if [ -d "$E2E_RESULTS_DIR" ] && [ "$(ls -A $E2E_RESULTS_DIR/*_e2e.xml 2>/dev/null)" ]; then
-            ./merge_e2e_xml.py "$E2E_RESULTS_DIR" "$ORIGIN_FOLDER/junit_e2e.xml"
+        # find "$ORIGIN_FOLDER" -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} "$E2E_RESULTS_DIR/" \;
+        if [ -d "$BDD_JUNIT_TEST_PATH" ] && [ "$(ls -A $BDD_JUNIT_TEST_PATH/*_e2e.xml)" ]; then
+            ./tests/merge_e2e_xml.py "$BDD_JUNIT_TEST_PATH" "$ORIGIN_FOLDER/junit_e2e.xml"
             JUNIT_FILES+=("$ORIGIN_FOLDER/junit_e2e.xml")
             echo "saved merged e2e tests to $ORIGIN_FOLDER/junit_e2e.xml"
         else
@@ -74,7 +77,7 @@ create_skipped_integration() {
 
 create_skipped_e2e() {
     echo "previous tests failed, creating skipped e2e tests report..."
-    python3 create_skipped_e2e.py ../bdd/src/features "$ORIGIN_FOLDER/junit_e2e.xml"
+    python3 create_skipped_e2e.py ./bdd/src/features "$ORIGIN_FOLDER/junit_e2e.xml"
     
     if [ -f "$ORIGIN_FOLDER/junit_e2e.xml" ]; then
         JUNIT_FILES+=("$ORIGIN_FOLDER/junit_e2e.xml")
@@ -115,9 +118,9 @@ MERGED_JUNIT="$ORIGIN_FOLDER/junit_merged.xml"
 if [ ${#JUNIT_FILES[@]} -gt 0 ]; then
     echo "merging junit files: ${JUNIT_FILES[*]}"
 
-    ./merge_junit.py "${JUNIT_FILES[@]}" "$MERGED_JUNIT"
+    ./tests/merge_junit.py "${JUNIT_FILES[@]}" "$MERGED_JUNIT"
     
-    ./convert_junit.py "$MERGED_JUNIT" "$ALLURE_RESULTS/junit.xml"
+    ./tests/convert_junit.py "$MERGED_JUNIT" "$ALLURE_RESULTS/junit.xml"
     
     echo "cleaning up"
     rm -f "$ORIGIN_FOLDER"/junit_*.xml

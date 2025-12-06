@@ -9,10 +9,11 @@ OUTPUT_DIR="cc_analysis_results"
 TEMP_OUTPUT_FILE="${OUTPUT_DIR}/high_cc_functions.txt"
 FILTERED_OUTPUT=".cc_filtered_output.txt"
 CC_THRESHOLD=10
+HSD_THRESHOLD=35
 
 IGNORE_PATTERNS=()
 if [ -f "$IGNORE_FILE" ]; then
-    echo "Reading ignore patterns from $IGNORE_FILE..."
+    echo "Reading ignore patterns from $IGNORE_FILE"
     while IFS= read -r line || [ -n "$line" ]; do
         line_clean="${line%%#*}"
         line_clean=$(echo "$line_clean" | xargs)
@@ -22,7 +23,7 @@ if [ -f "$IGNORE_FILE" ]; then
     done < "$IGNORE_FILE"
     
     if [ ${#IGNORE_PATTERNS[@]} -gt 0 ]; then
-        echo "  Loaded ${#IGNORE_PATTERNS[@]} ignore pattern(s):"
+        echo "  Loaded ${#IGNORE_PATTERNS[@]} patterns:"
         for pattern in "${IGNORE_PATTERNS[@]}"; do
             echo "    - $pattern"
         done
@@ -53,7 +54,6 @@ mkdir -p "$OUTPUT_DIR"
 > "$TEMP_OUTPUT_FILE"
 > "$FILTERED_OUTPUT"
 
-echo "Getting workspace members using cargo metadata"
 MEMBERS=()
 
 if command -v cargo >/dev/null 2>&1; then
@@ -69,11 +69,11 @@ fi
 if [ ${#MEMBERS[@]} -eq 0 ]; then
     echo "  Failed to parse Cargo.toml"
 fi
-# MEMBERS=("domain" "application" "infrastructure" "axum_server" "tests" "bdd" "server_common")
+# MEMBERS=("domain" "application" "infrastructure" "axum_server" "bdd" "tests" "server_common")
 
 echo "Found ${#MEMBERS[@]} members: ${MEMBERS[*]}"
 echo ""
-MEMBERS=("infrastructure")
+# MEMBERS=("server_common")
 
 
 for MEMBER in "${MEMBERS[@]}"; do
@@ -94,8 +94,10 @@ for MEMBER in "${MEMBERS[@]}"; do
     find "$OUTPUT_DIR" -name "*.json" -type f | while read -r JSON_FILE; do
         jq -r --arg member "$MEMBER" '
 def traverse($path; $obj):
-    if $obj.kind == "function" and $obj.metrics.cyclomatic.max and $obj.metrics.cyclomatic.max >= '$CC_THRESHOLD' then
-        "\($member)\t\(if $path == "" then $obj.name else "\($path)::\($obj.name)" end)\t\($obj.start_line)\t\($obj.end_line)\t\($obj.metrics.cyclomatic)"
+    if $obj.kind == "function"
+        and ($obj.metrics.cyclomatic.max and $obj.metrics.cyclomatic.max >= '$CC_THRESHOLD'
+             or $obj.metrics.halstead.difficulty and $obj.metrics.halstead.difficulty >= '$HSD_THRESHOLD') then
+        "\($member)\t\(if $path == "" then $obj.name else "\($path)::\($obj.name)" end)\t\($obj.start_line)\t\($obj.end_line)\t\($obj.metrics.cyclomatic)\t\($obj.metrics.halstead)"
     else
         empty
     end,
@@ -108,7 +110,7 @@ traverse(""; .)
 done
 
 echo ""
-echo "Filtering out ignored functions..."
+echo "Filtering out ignored functions"
 TOTAL_COUNT=0
 IGNORED_COUNT=0
 
@@ -134,7 +136,7 @@ else
 fi
 
 if [ -s "$FILTERED_OUTPUT" ]; then
-    echo "Found functions with CC >= $CC_THRESHOLD:"
+    echo "Found functions with cyclic complexity >= $CC_THRESHOLD or Halstead difficulty >= $HSD_THRESHOLD:"
     echo "========================================"
     cat "$FILTERED_OUTPUT"
     echo "========================================"
@@ -142,7 +144,7 @@ if [ -s "$FILTERED_OUTPUT" ]; then
     rm -f "$FILTERED_OUTPUT"
     exit 1
 else
-    echo "No high CC functions found"
+    echo "No sus functions found"
     rm -f "$TEMP_OUTPUT_FILE"
     rm -f "$FILTERED_OUTPUT"
     exit 0
