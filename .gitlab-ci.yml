@@ -309,15 +309,15 @@ create-pages:
   dependencies:
     - report_job
   pages:
-    publish: public_test
+    publish: public_test2
   before_script:
-    - mkdir -p public_test
+    - mkdir -p public_test2
   script:
     - head -n 10 allure-results/junit.xml
-    - cp -r allure-report/* public_test/ || echo "no existing report found"
+    - cp -r allure-report/* public_test2/ || echo "no existing report found"
   artifacts:
     paths:
-      - public_test
+      - public_test2
   rules:
     - when: always
   needs:
