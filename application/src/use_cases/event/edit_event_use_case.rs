@@ -3,7 +3,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use domain::{
     dto::{commands::event::OptionalEventCreationData, requests::event::EventEditRequest},
-    entities::{
+    entities::
+    {
         event::{Event, EventStatus},
         identifiers::{EventID, Identifier, UserID},
         user::UserRole,
