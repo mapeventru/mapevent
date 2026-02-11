@@ -35,7 +35,7 @@ pub async fn create_organizer(
     Json(request): Json<OrganizerCreationRequest>,
 ) -> Result<Json<Organizer<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let organizer_repository = &*state.organizer_repository.read().await;
     let create_use_case = CreateOrganizerUseCase::new(organizer_repository, &logger);
     let user_repository = &*state.user_repository.read().await;
@@ -81,7 +81,7 @@ pub async fn find_organizer_by_id(
     Path(raw_organizer_id): Path<i32>,
 ) -> Result<Json<Organizer<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let organizer_repository = &*state.organizer_repository.read().await;
     let organizer_id = OrganizerID::<i32>::new(raw_organizer_id);
     let find_use_case = FindOrganizerUseCase::new(organizer_repository, &logger);
@@ -105,7 +105,7 @@ pub async fn get_organizers(
     Query(params): Query<OrganizersParams>,
 ) -> Result<Json<OrganizersResponse>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let organizer_repository = &*state.organizer_repository.read().await;
     let search_use_case = SearchOrganizersUseCase::new(organizer_repository, &logger);
     let max_page_size = state.config.load().max_page_size;

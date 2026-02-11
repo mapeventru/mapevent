@@ -35,7 +35,7 @@ pub async fn create_location(
     Json(request): Json<LocationCreationRequest>,
 ) -> Result<Json<Location<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let location_repository = &*state.location_repository.read().await;
     let create_use_case = CreateLocationUseCase::new(location_repository, &logger);
     let user_repository = &*state.user_repository.read().await;
@@ -81,7 +81,7 @@ pub async fn find_location_by_id(
     Path(raw_location_id): Path<i32>,
 ) -> Result<Json<Location<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let location_repository = &*state.location_repository.read().await;
     let location_id = LocationID::<i32>::new(raw_location_id);
     let find_use_case = FindLocationUseCase::new(location_repository, &logger);
@@ -105,7 +105,7 @@ pub async fn get_locations(
     Query(params): Query<LocationsParams>,
 ) -> Result<Json<LocationsResponse>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let location_repository = &*state.location_repository.read().await;
     let search_use_case = SearchLocationsUseCase::new(location_repository, &logger);
     let max_page_size = state.config.load().max_page_size;

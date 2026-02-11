@@ -30,15 +30,18 @@ pub struct PendingOTP {
 
 impl TelegramOTPService {
     pub async fn new(bot_token: String, tg_server: String) -> Self {
-        let bot = Bot::new(bot_token).set_api_url((tg_server.as_str()).try_into().unwrap());
+        let bot = Bot::new(bot_token)
+            .set_api_url((tg_server.as_str()).try_into().expect("Can't setup bot"));
 
-        let test_user_name = std::env::var("TEST_USER_NAME").unwrap();
-        let test_user_chat_id_raw = std::env::var("TEST_USER_CHAT_ID").unwrap();
+        let test_user_name = std::env::var("TEST_USER_NAME").expect("TEST_USER_NAME should be set");
+        let test_user_chat_id_raw =
+            std::env::var("TEST_USER_CHAT_ID").expect("TEST_USER_CHAT_ID should be set");
         // let test_user_chat_id = i64::from_str_radix(test_user_chat_id_raw.as_str(), 10).unwrap();
         let test_user_chat_id = test_user_chat_id_raw
             .parse::<i64>()
             .expect("TEST_USER_CHAT_ID should be integer");
-        let test_user_tg_account = TgAccount::new(&test_user_name).unwrap();
+        let test_user_tg_account =
+            TgAccount::new(&test_user_name).expect("TEST_USER_NAME is invalid");
 
         let service = Self {
             bot,

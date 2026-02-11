@@ -1,4 +1,5 @@
-use application::logging::logger::{Logger, SampleRate, SampleRateCreationError};
+use application::logging::logger::{Logger, SampleRate};
+use domain::errors::ApiError;
 use log::{debug, error, info, trace, warn};
 use uuid::Uuid;
 
@@ -7,14 +8,18 @@ pub struct LogLogger {
 }
 
 impl LogLogger {
-    pub fn new(rate: u32) -> Result<Self, SampleRateCreationError> {
+    pub fn new(rate: u32) -> Result<Self, ApiError> {
         let sample_rate = SampleRate::new(rate)?;
         Ok(Self { sample_rate })
     }
 
     fn should_log(&self, id: Uuid) -> bool {
         let bytes = id.as_bytes();
-        let uuid_num = u32::from_le_bytes(bytes[0..=3].try_into().unwrap());
+        let uuid_num = u32::from_le_bytes(
+            bytes[0..=3]
+                .try_into()
+                .expect("Can't perform byte conversion to Uuid v4"),
+        );
         let res = uuid_num % 100 < self.sample_rate.0;
         debug!(
             "uuid_num: {}; sample_rate: {}; res: {}",

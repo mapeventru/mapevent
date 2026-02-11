@@ -23,7 +23,7 @@ pub async fn edit_user(
     Json(edit_request): Json<UserEditRequest>,
 ) -> Result<Json<UserID<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let user_repository = &*state.user_repository.read().await;
     let edit_use_case = EditUserUseCase::new(user_repository, &logger);
 
@@ -46,7 +46,7 @@ pub async fn find_user(
     Path(user_id): Path<String>,
 ) -> Result<Json<User<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let user_repository = &*state.user_repository.read().await;
     let find_use_case = FindUserUseCase::new(user_repository, &logger);
 
@@ -74,7 +74,7 @@ pub async fn delete_user(
     Path(user_id): Path<String>,
 ) -> Result<Json<UserID<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let user_repository = &*state.user_repository.read().await;
     let remove_use_case = RemoveUserUseCase::new(user_repository, &logger);
 

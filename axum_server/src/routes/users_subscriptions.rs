@@ -25,7 +25,7 @@ pub async fn create_subscription(
     Json(creation_request): Json<SubscriptionCreationRequest>,
 ) -> Result<Json<SubscriptionID<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let subscription_repository = &*state.subscription_repository.read().await;
     let use_case = CreateSubscriptionUseCase::new(subscription_repository, &logger);
     let user_id = UserID::from_str(&raw_user_id).map_err(AppError)?;
@@ -46,7 +46,7 @@ pub async fn search_subscriptions(
     Json(request): Json<SubscriptionSearchRequest<i32>>,
 ) -> Result<Json<SubscriptionSearchResponse<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let subscription_repository = &*state.subscription_repository.read().await;
     let get_last_page_use_case =
         GetSubscriptionsLastPageUseCase::new(subscription_repository, &logger);
@@ -84,7 +84,7 @@ pub async fn delete_subscription(
     Path((user_id, sub_id)): Path<(String, String)>,
 ) -> Result<Json<SubscriptionID<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let subscription_repository = &*state.subscription_repository.read().await;
     let remove_use_case = RemoveSubscriptionUseCase::new(subscription_repository, &logger);
 

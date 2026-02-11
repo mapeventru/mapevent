@@ -1,3 +1,5 @@
+#![deny(clippy::unwrap_used)]
+
 mod routes;
 
 use domain::errors::ApiError;
@@ -81,13 +83,20 @@ impl IntoResponse for AppError {
 #[tokio::main]
 async fn main() {
     dotenv::dotenv().ok();
-    let config_path_raw = std::env::var("CONFIG_PATH").unwrap();
-    let tg_bot_token = std::env::var("TG_BOT_TOKEN").unwrap();
-    let tg_server = std::env::var("TG_SERVER").unwrap();
-    let is_read_only = std::env::var("READ_ONLY").unwrap().to_lowercase() == "true";
-    let port = std::env::var("PORT").unwrap();
+    let config_path_raw = std::env::var("CONFIG_PATH").expect("CONFIG_PATH should be set");
+    let tg_bot_token = std::env::var("TG_BOT_TOKEN").expect("TG_BOT_TOKEN should be set");
+    let tg_server = std::env::var("TG_SERVER").expect("TG_SERVER should be set");
+    let is_read_only = std::env::var("READ_ONLY")
+        .expect("READ_ONLY should be set")
+        .to_lowercase()
+        == "true";
+    let port = std::env::var("PORT").expect("PORT should be set");
     let config_path = PathBuf::from_str(&config_path_raw).unwrap();
-    let initial_config = Arc::new(config::load_config(&config_path).await.unwrap());
+    let initial_config = Arc::new(
+        config::load_config(&config_path)
+            .await
+            .expect("Can't load config"),
+    );
     let config = Arc::new(ArcSwap::from(initial_config));
 
     let fmt_layer = fmt::layer()
@@ -96,22 +105,40 @@ async fn main() {
         .with_level(true)
         .pretty();
     let filter = filter::EnvFilter::from_default_env()
-        .add_directive("sqlx=warn".parse().unwrap())
-        .add_directive("sea_orm=warn".parse().unwrap());
+        .add_directive(
+            "sqlx=warn"
+                .parse()
+                .expect("Can't parse EnvFilter directive"),
+        )
+        .add_directive(
+            "sea_orm=warn"
+                .parse()
+                .expect("Can't parse EnvFilter directive"),
+        );
     let (filter, reload_handle) = reload::Layer::new(filter);
     tracing_subscriber::registry()
         .with(fmt_layer)
         .with(filter)
         .with(
             filter::EnvFilter::from_default_env()
-                .add_directive("sqlx=warn".parse().unwrap())
-                .add_directive("sea_orm=warn".parse().unwrap()),
+                .add_directive(
+                    "sqlx=warn"
+                        .parse()
+                        .expect("Can't parse EnvFilter directive"),
+                )
+                .add_directive(
+                    "sea_orm=warn"
+                        .parse()
+                        .expect("Can't parse EnvFilter directive"),
+                ),
         )
         .init();
 
-    let db_url = std::env::var("DATABASE_URL").unwrap();
+    let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL should be set");
     debug!("connecting to db...");
-    let conn = connection::get_sea_orm_connection(&db_url).await.unwrap();
+    let conn = connection::get_sea_orm_connection(&db_url)
+        .await
+        .expect("Can't connect to database");
     let event_repository = Arc::new(RwLock::new(SeaormEventRepository::new(conn.clone())));
     let user_repository = Arc::new(RwLock::new(SeaormUserRepository::new(conn.clone())));
     let subscription_repository =
@@ -130,7 +157,10 @@ async fn main() {
         telegram_service_for_bot.start_bot_listener().await;
     });
 
-    let auth_service: AuthService = AuthService::new(JWTService::new().unwrap(), telegram_service);
+    let auth_service: AuthService = AuthService::new(
+        JWTService::new().expect("Can't create JWTService"),
+        telegram_service,
+    );
     let state = AppState {
         sampler,
         config: config.clone(),
@@ -150,7 +180,10 @@ async fn main() {
     });
 
     let trace_layer = TraceLayer::new_for_http().make_span_with(|req: &Request| {
-        let request_id = req.extensions().get::<Uuid>().unwrap();
+        let request_id = req
+            .extensions()
+            .get::<Uuid>()
+            .expect("Uuid should be set up in request extensions");
         tracing::info_span!(
             "request",
             request_id = %request_id,
@@ -326,7 +359,14 @@ async fn main() {
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", port))
         .await
-        .unwrap();
-    debug!("listening on {}", listener.local_addr().unwrap());
-    axum::serve(listener, app).await.unwrap();
+        .expect("Can't setup TCP listener");
+    debug!(
+        "listening on {}",
+        listener
+            .local_addr()
+            .expect("Should be able to retrieve local address")
+    );
+    axum::serve(listener, app)
+        .await
+        .expect("Can't start server");
 }

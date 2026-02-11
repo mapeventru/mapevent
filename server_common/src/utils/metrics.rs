@@ -19,19 +19,18 @@ pub fn get_iowait_percentage() -> Option<f32> {
         .arg("1")
         .arg("2")
         .output()
-        .ok()
-        .unwrap();
+        .expect("Incorrect iowait options");
 
     if !output.status.success() {
         error!(
             "`iostat` failed: {}",
-            std::str::from_utf8(&output.stderr).unwrap()
+            String::from_utf8_lossy(&output.stderr)
         );
         return None;
     }
 
-    let output_str = std::str::from_utf8(&output.stdout).ok().unwrap();
-    parse_iowait_from_iostat(output_str)
+    let output_str = String::from_utf8_lossy(&output.stdout).into_owned();
+    parse_iowait_from_iostat(output_str.as_str())
 }
 
 fn parse_iowait_from_iostat(output: &str) -> Option<f32> {
@@ -47,7 +46,7 @@ fn parse_iowait_from_iostat(output: &str) -> Option<f32> {
         }
     }
 
-    let values_line = prev_line.unwrap();
+    let values_line = prev_line.expect("line should not be empty");
     let values: Vec<&str> = values_line.split_whitespace().collect();
     let value = values.get(3).and_then(|s| s.parse::<f32>().ok());
     value
@@ -58,7 +57,7 @@ pub async fn collect_metrics(sys: &mut System) -> SystemMetrics {
 
     SystemMetrics {
         cpu_load: sys.global_cpu_usage(),
-        cpu_io_wait: get_iowait_percentage().unwrap(),
+        cpu_io_wait: get_iowait_percentage().expect("cpu statistics should be available"),
         memory_used: sys.used_memory(),
         tokio_pending_tasks: Handle::current().metrics().num_workers(),
     }

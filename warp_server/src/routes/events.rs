@@ -55,7 +55,7 @@ pub async fn search_events(
     filter: EventFilter<i32>,
 ) -> Result<impl warp::Reply, Rejection> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     // let get_last_page_use_case = GetEventsLastPageUseCase::new(event_repository, &logger);
     let search_use_case = SearchEventsUseCase::new(event_repository, &logger);
@@ -90,7 +90,7 @@ pub async fn create_event(
     creation_request: EventCreationRequest,
 ) -> Result<impl warp::Reply, Rejection> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let user_repository = &*state.user_repository.read().await;
     let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
@@ -130,7 +130,7 @@ pub async fn edit_event(
     let event_id = EventID::new(event_id); //from_str(&event_id).map_err(|e| warp::reject::custom(AppError(e)))?;
 
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let edit_use_case = EditEventUseCase::new(event_repository, &logger);
 
@@ -199,7 +199,7 @@ pub async fn get_categories(
     state: AppState,
 ) -> Result<impl warp::Reply, Rejection> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let category_repository = &*state.category_repository.read().await;
     let use_case = GetAllCategoriesUseCase::new(category_repository, &logger);
 
@@ -222,7 +222,7 @@ pub async fn find_event(
     state: AppState,
 ) -> Result<impl warp::Reply, Rejection> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let find_use_case = FindEventUseCase::new(event_repository, &logger);
 
@@ -250,7 +250,7 @@ pub async fn delete_event(
     state: AppState,
 ) -> Result<impl warp::Reply, Rejection> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let remove_use_case = RemoveEventUseCase::new(event_repository, &logger);
 

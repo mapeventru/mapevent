@@ -39,7 +39,7 @@ pub async fn search_events(
     Json(filter): Json<EventFilter<i32>>,
 ) -> Result<Json<SearchEventsResults<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     // let get_last_page_use_case = GetEventsLastPageUseCase::new(event_repository, &logger);
     let search_use_case = SearchEventsUseCase::new(event_repository, &logger);
@@ -74,7 +74,7 @@ pub async fn create_event(
     Json(creation_request): Json<EventCreationRequest>,
 ) -> Result<Json<EventID<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let user_repository = &*state.user_repository.read().await;
     let find_user_by_id_use_case = FindUserUseCase::new(user_repository, &logger);
@@ -113,7 +113,7 @@ pub async fn edit_event(
 ) -> Result<Json<EventID<i32>>, AppError> {
     let event_id = EventID::from_str(&event_id).map_err(AppError)?;
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let edit_use_case = EditEventUseCase::new(event_repository, &logger);
     let edit_result = edit_use_case
@@ -146,7 +146,12 @@ pub async fn serve_event_image(Path(image_name): Path<String>) -> Result<Respons
         .header(header::CONTENT_TYPE, "image/jpeg")
         .header(header::CACHE_CONTROL, "public, max-age=86400")
         .body(Body::from_stream(stream))
-        .unwrap();
+        .map_err(|_| {
+            AppError(ErrorHandlingUtils::application_error(
+                "serve_event_image error",
+                None,
+            ))
+        })?;
 
     Ok(response)
 }
@@ -157,7 +162,7 @@ pub async fn get_categories(
     State(state): State<AppState>,
 ) -> Result<Json<CategoriesResponse>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let category_repository = &*state.category_repository.read().await;
     let use_case = GetAllCategoriesUseCase::new(category_repository, &logger);
     let categories = use_case
@@ -178,7 +183,7 @@ pub async fn find_event(
     Path(event_id): Path<String>,
 ) -> Result<Json<Event<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let find_use_case = FindEventUseCase::new(event_repository, &logger);
 
@@ -205,7 +210,7 @@ pub async fn delete_event(
     Path(event_id): Path<String>,
 ) -> Result<Json<EventID<i32>>, AppError> {
     let rate = state.sampler.sample_rate.load(Ordering::Relaxed);
-    let logger = LogLogger::new(rate).unwrap();
+    let logger = LogLogger::new(rate).map_err(AppError)?;
     let event_repository = &*state.event_repository.read().await;
     let remove_use_case = RemoveEventUseCase::new(event_repository, &logger);
 

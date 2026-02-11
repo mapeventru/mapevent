@@ -232,11 +232,6 @@ report_job:
         echo "warning: there's no allure-report-new/history"
       fi
       
-      # cp -r allure-report-new/* public/allure-report-new/
-      # mkdir -p target/nextest/ci/
-      # cp "$WORK_DIR/junit_merged.xml" target/nextest/ci/junit_merged.xml
-      # cp "$WORK_DIR/junit_e2e.xml" target/nextest/ci/junit_e2e.xml
-      
       head -n 10 allure-results-new/junit.xml
       echo "report generation complete"
   artifacts:
