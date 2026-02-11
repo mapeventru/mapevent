@@ -1,0 +1,269 @@
+stages:
+  - fmt
+  - lint
+  - unit_tests
+  - integration_tests
+  - e2e_tests
+  - report
+  - deploy
+
+.rust_only_cache:
+  cache: &rust_cache
+    paths:
+      - cargo/registry/index/
+      - cargo/registry/cache/
+      - target/
+    policy: pull-push
+
+.allure_cache: &allure_cache
+  cache:
+    key: allure-history
+    paths:
+      - allure-history/
+    policy: pull-push
+
+
+fmt_job:
+  stage: fmt
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      cargo fmt -- --check
+  cache:
+    <<: *rust_cache
+  rules:
+    - when: always
+
+
+lint_job:
+  stage: lint
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      cargo clippy -- -D warnings
+  cache:
+    <<: *rust_cache
+  rules:
+    - when: on_success
+
+
+unit_tests_job:
+  stage: unit_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      mkdir -p target/nextest/ci
+      
+      echo "running unit tests"
+      RETURN_CODE=0
+      cargo nextest run --release --package tests --tests --test-threads 2 --profile ci unit_tests || RETURN_CODE=$?
+      if [ -f "target/nextest/ci/junit.xml" ]; then
+        mv target/nextest/ci/junit.xml junit_unit.xml
+        echo "saved unit tests to junit_unit.xml"
+      else
+        echo "warning: no unit test results found"
+      fi
+      echo "$RETURN_CODE" > unit_status.txt
+      echo "unit_status.txt:"
+      cat "unit_status.txt"
+      exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+  artifacts:
+    when: always
+    paths:
+      - junit_unit.xml
+      - unit_status.txt
+  rules:
+    # - when: always
+    - when: on_success
+
+
+integration_tests_job:
+  stage: integration_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      if [[ -f "unit_status.txt" && $(cat "unit_status.txt") == "0" ]]; then
+        echo "running integration tests"
+        RETURN_CODE=0
+        cargo nextest run --release --package tests --tests --test-threads 2 --profile ci integration_tests || RETURN_CODE=$?
+        
+        if [ -f "target/nextest/ci/junit.xml" ]; then
+          mv target/nextest/ci/junit.xml junit_integration.xml
+          echo "saved integration tests to junit_integration.xml"
+        else
+          echo "warning: no integration test results found"
+        fi
+        
+        echo "$RETURN_CODE" > integration_status.txt
+      else
+        RETURN_CODE=1
+        echo "unit tests failed, creating skipped integration tests report"
+        cargo nextest list --release --package tests --tests integration_tests --message-format json > skipped.json
+        python3 tests/skipper.py skipped.json junit_integration.xml
+        echo "created skipped integration tests report"
+        echo "$RETURN_CODE" > integration_status.txt
+      fi
+      echo "integration_status.txt:"
+      cat integration_status.txt
+      exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+  artifacts:
+    when: always
+    paths:
+      - junit_integration.xml
+      - integration_status.txt
+  rules:
+    - when: always
+  needs:
+    - job: unit_tests_job
+
+
+e2e_tests_job:
+  stage: e2e_tests
+  image: registry.gitlab.com/noojee/dat:latest
+  before_script:
+    - rustc --version
+    - cargo --version
+    - export CARGO_HOME=$(pwd)/cargo
+  script:
+    - |
+      if [[ -f "integration_status.txt" && $(cat "integration_status.txt") == "0" ]]; then
+        mkdir -p e2e_temp
+        
+        echo "BDD_JUNIT_TEST_PATH: $BDD_JUNIT_TEST_PATH"
+        echo "running e2e tests"
+        RETURN_CODE=0
+        cargo run --bin bdd --release || RETURN_CODE=$?
+        
+        # find target/nextest/ci -name "*_e2e.xml" ! -name 'junit_e2e.xml' -exec mv {} e2e_temp/ \;
+        
+        if [ -d "e2e_temp" ] && [ "$(ls -A e2e_temp/*_e2e.xml)" ]; then
+          python3 tests/merge_e2e_xml.py e2e_temp junit_e2e.xml
+          echo "saved merged e2e tests to junit_e2e.xml"
+        else
+          echo "warning: no e2e test results found"
+        fi
+        
+        rm -rf e2e_temp
+      else
+        RETURN_CODE=1
+        echo "previous tests failed, creating skipped e2e tests report"
+        python3 tests/create_skipped_e2e.py ./bdd/src/features junit_e2e.xml
+        echo "created skipped e2e tests report"
+      fi
+      echo "$RETURN_CODE" > e2e_status.txt
+      echo "e2e_status.txt:"
+      cat e2e_status.txt
+      exit $RETURN_CODE
+  cache:
+    <<: *rust_cache
+    policy: pull-push
+  artifacts:
+    when: always
+    paths:
+      - junit_e2e.xml
+      - e2e_status.txt
+  rules:
+    - when: always
+  needs:
+    - job: integration_tests_job
+
+
+report_job:
+  stage: report
+  image: frankescobar/allure-docker-service:2.27.0
+  when: always
+  <<: *allure_cache
+  before_script:
+    - mkdir -p tmp/test-results
+    - mkdir -p allure-results-new allure-history allure-report
+  script:
+    - allure --version
+    - |
+      WORK_DIR="tmp/test-results"
+      
+      mkdir -p "$WORK_DIR"
+    
+      cp junit_unit.xml "$WORK_DIR/"    
+      cp junit_integration.xml "$WORK_DIR/"
+      cp junit_e2e.xml "$WORK_DIR/"
+      
+      echo "merging JUnit files"
+      python3 tests/merge_junit.py \
+        "$WORK_DIR/junit_unit.xml" \
+        "$WORK_DIR/junit_integration.xml" \
+        "$WORK_DIR/junit_e2e.xml" \
+        "$WORK_DIR/junit_merged.xml"
+      
+      python3 tests/convert_junit.py "$WORK_DIR/junit_merged.xml" allure-results-new/junit.xml
+      
+      if [ -d "allure-history-new/" ]; then
+        mkdir -p allure-results-new/history/
+        cp -r allure-history-new/* allure-results-new/history/ || echo "No existing history found"
+      else
+        echo "warning: there's no allure-history-new"
+      fi
+      
+      allure generate allure-results-new -o allure-report-new --clean --single-file
+      
+      if [ -d "allure-report-new/history" ]; then
+        mkdir -p allure-history-new/
+        cp -r allure-report-new/history/* allure-history-new/ || echo "No new history to copy"
+      else
+        echo "warning: there's no allure-report-new/history"
+      fi
+      
+      head -n 10 allure-results-new/junit.xml
+      echo "report generation complete"
+  artifacts:
+    when: always
+    paths:
+      - allure-results-new/
+      - allure-report-new/
+      - allure-history-new/
+  rules:
+    - when: always
+  needs:
+    - job: unit_tests_job
+    - job: integration_tests_job
+    - job: e2e_tests_job
+
+create-pages:
+  stage: deploy
+  image: alpine:3.14
+  when: always
+  dependencies:
+    - report_job
+  pages:
+    publish: public_test_new
+  before_script:
+    - mkdir -p public_test_new
+  script:
+    - head -n 10 allure-results-new/junit.xml
+    - cp -r allure-report-new/* public_test_new/ || echo "no existing report found"
+  artifacts:
+    paths:
+      - public_test_new
+  rules:
+    - when: always
+  needs:
+    - job: report_job

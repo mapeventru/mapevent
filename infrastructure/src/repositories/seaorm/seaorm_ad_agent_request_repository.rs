@@ -27,7 +27,7 @@ impl AdAgentRequestRepository<i32> for SeaormAdAgentRequestRepository {
     async fn create(
         &self,
         ad_agent_request_creation_data: AdAgentRequestCreationData<i32>,
-    ) -> Result<AdAgentRequestID<i32>, Box<dyn Error>> {
+    ) -> Result<AdAgentRequestID<i32>, Box<dyn Error + Send + Sync>> {
         let new_ad_agent_active_model = AdAgentActiveModel {
             user_id: Set(*ad_agent_request_creation_data.user_id.inner()),
             created_at: Set(ad_agent_request_creation_data.created_at.fixed_offset()),
@@ -37,7 +37,9 @@ impl AdAgentRequestRepository<i32> for SeaormAdAgentRequestRepository {
         Ok(created_ad_agent_request.id.into())
     }
 
-    async fn get_all_ad_agent_requests(&self) -> Result<Vec<AdAgentRequest<i32>>, Box<dyn Error>> {
+    async fn get_all_ad_agent_requests(
+        &self,
+    ) -> Result<Vec<AdAgentRequest<i32>>, Box<dyn Error + Send + Sync>> {
         let found_requests: Vec<ad_agent_requests::Model> =
             AdAgentRequests::find().all(&self.db).await?;
         let res = found_requests

@@ -13,7 +13,7 @@ ENV PGDATA=/var/lib/postgresql/data/pgdata \
     POSTGRES_MULTIPLE_USERS=${APP_DB_USER} \
     POSTGRES_MULTIPLE_PASSWORDS=${APP_DB_PASSWORD}
 
-COPY ./test_db/init-scripts /docker-entrypoint-initdb.d
-COPY ./test_db/data /data
+# COPY ./test_db/init-scripts /docker-entrypoint-initdb.d
+# COPY ./test_db/data /data
 
 # EXPOSE 5432

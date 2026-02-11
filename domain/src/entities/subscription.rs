@@ -1,4 +1,6 @@
-use crate::errors::ApiError;
+use serde::Serialize;
+
+use crate::errors::{ApiError, StatusCode};
 
 use super::identifiers::{CategoryID, Identifier, LocationID, OrganizerID, SubscriptionID, UserID};
 use std::{
@@ -6,7 +8,7 @@ use std::{
     str::FromStr,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum TargetID<ID: Identifier> {
     EventCategory(CategoryID<ID>),
     EventLocation(LocationID<ID>),
@@ -31,15 +33,15 @@ impl<ID: Identifier> TargetID<ID> {
     pub fn from_str(category: &str, target_id: &str) -> Result<Self, ApiError> {
         match category {
             "EventCategory" => {
-                let category_id = CategoryID::<ID>::from_str(&target_id)?;
+                let category_id = CategoryID::<ID>::from_str(target_id)?;
                 Ok(TargetID::EventCategory(category_id))
             }
             "EventLocation" => {
-                let location_id = LocationID::<ID>::from_str(&target_id)?;
+                let location_id = LocationID::<ID>::from_str(target_id)?;
                 Ok(TargetID::EventLocation(location_id))
             }
             "EventOrganizer" => {
-                let organizer_id = OrganizerID::<ID>::from_str(&target_id)?;
+                let organizer_id = OrganizerID::<ID>::from_str(target_id)?;
                 Ok(TargetID::EventOrganizer(organizer_id))
             }
             _ => {
@@ -48,7 +50,7 @@ impl<ID: Identifier> TargetID<ID> {
                     category
                 );
                 Err(ApiError {
-                    code: 400,
+                    code: StatusCode::InvalidRequestData,
                     message: err_msg,
                     error: None,
                 })
@@ -57,7 +59,7 @@ impl<ID: Identifier> TargetID<ID> {
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize)]
 pub struct Subscription<ID: Identifier> {
     id: SubscriptionID<ID>,
     user_id: UserID<ID>,

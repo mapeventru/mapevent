@@ -2,6 +2,7 @@ use crate::logging::logger::Logger;
 use crate::use_cases::interfaces::AbstractUseCase;
 use async_trait::async_trait;
 use domain::entities::identifiers::{Identifier, OrganizerID};
+use domain::entities::user::{User, UserRole};
 use domain::{
     dto::{
         commands::organizer::OrganizerCreationData, requests::organizer::OrganizerCreationRequest,
@@ -11,6 +12,17 @@ use domain::{
 };
 use std::marker::PhantomData;
 use uuid::Uuid;
+
+pub struct OrganizerCreationPolicy;
+
+impl OrganizerCreationPolicy {
+    pub fn can_create_organizer<ID: Identifier>(user: &User<ID>, min_rating: u32) -> bool {
+        match user.get_role() {
+            UserRole::AdAgent | UserRole::Moderator | UserRole::System => true,
+            UserRole::Default => user.get_rating() >= min_rating,
+        }
+    }
+}
 
 pub struct CreateOrganizerUseCase<'a, 'b, ID: Identifier, R: OrganizerRepository<ID>, L: Logger> {
     repository: &'a R,
@@ -32,13 +44,13 @@ impl<'a, 'b, ID: Identifier, R: OrganizerRepository<ID>, L: Logger>
 
 #[async_trait]
 impl<'a, 'b, ID: Identifier, R: OrganizerRepository<ID>, L: Logger>
-    AbstractUseCase<OrganizerCreationRequest, OrganizerID<ID>>
+    AbstractUseCase<(OrganizerCreationRequest, User<ID>, u32), OrganizerID<ID>>
     for CreateOrganizerUseCase<'a, 'b, ID, R, L>
 {
     async fn execute(
         &self,
         request_id: Uuid,
-        request: OrganizerCreationRequest,
+        (request, user, min_rating): (OrganizerCreationRequest, User<ID>, u32),
     ) -> Result<OrganizerID<ID>, ApiError> {
         self.logger.info(request_id, "Organizer create request");
         let organizer_creation_data = match OrganizerCreationData::from_request(request) {
@@ -49,6 +61,11 @@ impl<'a, 'b, ID: Identifier, R: OrganizerRepository<ID>, L: Logger>
                 return Err(e);
             }
         };
+        if !OrganizerCreationPolicy::can_create_organizer(&user, min_rating) {
+            let e = ErrorHandlingUtils::forbidden_error("user can't create new organizer");
+            self.logger.warn(request_id, &e.get_error_message());
+            return Err(e);
+        }
         let creation_result = self.repository.create(organizer_creation_data).await;
         match creation_result {
             Ok(organizer_id) => {

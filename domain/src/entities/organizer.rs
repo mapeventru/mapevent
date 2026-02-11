@@ -17,7 +17,7 @@ impl OrganizerName {
                 name
             )));
         }
-        Ok(Self { 0: name.to_owned() })
+        Ok(Self(name.to_owned()))
     }
 }
 

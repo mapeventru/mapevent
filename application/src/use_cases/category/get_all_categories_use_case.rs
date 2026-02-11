@@ -1,9 +1,9 @@
 use crate::{logging::logger::Logger, use_cases::interfaces::AbstractUseCase};
 use async_trait::async_trait;
 use domain::{
-    entities::identifiers::{CategoryID, Identifier},
+    entities::identifiers::Identifier,
     errors::{ApiError, ErrorHandlingUtils},
-    repositories::category_repository::CategoryRepository,
+    repositories::category_repository::{Categories, CategoryRepository},
 };
 use std::marker::PhantomData;
 use uuid::Uuid;
@@ -28,16 +28,10 @@ impl<'a, 'b, ID: Identifier, RE: CategoryRepository<ID>, L: Logger>
 
 #[async_trait]
 impl<'a, 'b, ID: Identifier, RE: CategoryRepository<ID>, L: Logger>
-    AbstractUseCase<(), Vec<(CategoryID<ID>, String)>>
-    for GetAllCategoriesUseCase<'a, 'b, ID, RE, L>
+    AbstractUseCase<(), Categories<ID>> for GetAllCategoriesUseCase<'a, 'b, ID, RE, L>
 {
-    async fn execute(
-        &self,
-        request_id: Uuid,
-        _: (),
-    ) -> Result<Vec<(CategoryID<ID>, String)>, ApiError> {
-        self.logger
-            .info(request_id, &format!("Get all categories request"));
+    async fn execute(&self, request_id: Uuid, _: ()) -> Result<Categories<ID>, ApiError> {
+        self.logger.info(request_id, "Get all categories request");
         let result_categories = self.category_repository.get_all_categories().await;
         match result_categories {
             Ok(categories) => {

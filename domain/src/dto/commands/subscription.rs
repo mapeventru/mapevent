@@ -2,9 +2,12 @@ use crate::dto::requests::subscription::SubscriptionCreationRequest;
 use crate::entities::identifiers::{Identifier, UserID};
 use crate::entities::subscription::TargetID;
 use crate::errors::ApiError;
+
+use optional_struct::optional_struct;
 use std::str::FromStr;
 
 #[derive(Clone)]
+#[optional_struct]
 pub struct SubscriptionCreationData<ID: Identifier> {
     pub user_id: UserID<ID>,
     pub target_id: TargetID<ID>,
