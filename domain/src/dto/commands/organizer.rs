@@ -4,7 +4,10 @@ use crate::{
     errors::{ApiError, ErrorHandlingUtils},
 };
 
+use optional_struct::optional_struct;
+
 #[derive(Clone)]
+#[optional_struct]
 pub struct OrganizerCreationData {
     pub name: OrganizerName,
     pub email: Option<Email>,
@@ -14,27 +17,40 @@ pub struct OrganizerCreationData {
 
 impl OrganizerCreationData {
     pub fn from_request(request: OrganizerCreationRequest) -> Result<Self, ApiError> {
-        let name = OrganizerName::new(&request.name)
-            .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))?;
+        let name = OrganizerName::new(&request.name).map_err(|e| {
+            ErrorHandlingUtils::invalid_request_data_format(&e.to_string(), Some(Box::new(e)))
+        })?;
         let email = request
             .email
             .map(|e| {
-                Email::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                Email::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
         let phone = request
             .phone
             .map(|e| {
-                Phone::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                Phone::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
         let tg_account = request
             .tg_account
             .map(|e| {
-                TgAccount::new(&e)
-                    .map_err(|e| ErrorHandlingUtils::invalid_request_data(Some(Box::new(e))))
+                TgAccount::new(&e).map_err(|e| {
+                    ErrorHandlingUtils::invalid_request_data_format(
+                        &e.to_string(),
+                        Some(Box::new(e)),
+                    )
+                })
             })
             .transpose()?;
         Ok(OrganizerCreationData::new(name, email, phone, tg_account))

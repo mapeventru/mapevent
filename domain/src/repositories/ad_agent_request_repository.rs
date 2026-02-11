@@ -16,6 +16,8 @@ where
     async fn create(
         &self,
         ad_agent_request_creation_data: AdAgentRequestCreationData<ID>,
-    ) -> Result<AdAgentRequestID<ID>, Box<dyn Error>>;
-    async fn get_all_ad_agent_requests(&self) -> Result<Vec<AdAgentRequest<ID>>, Box<dyn Error>>;
+    ) -> Result<AdAgentRequestID<ID>, Box<dyn Error + Send + Sync>>;
+    async fn get_all_ad_agent_requests(
+        &self,
+    ) -> Result<Vec<AdAgentRequest<ID>>, Box<dyn Error + Send + Sync>>;
 }

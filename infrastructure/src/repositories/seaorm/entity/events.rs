@@ -23,8 +23,8 @@ pub struct Model {
     pub end_datetime: DateTimeWithTimeZone,
     #[sea_orm(column_type = "Text")]
     pub image_path: String,
-    #[sea_orm(column_type = "custom(\"geography(Point, 4326)\")")]
-    pub location: String,
+    // #[sea_orm(column_type = "custom(\"geography(Point, 4326)\")")]
+    // pub location: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

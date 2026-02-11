@@ -1,22 +1,24 @@
 use serde::Serialize;
 
-use crate::validators::email_validator::is_valid_email;
+use crate::{
+    errors::{ApiError, StatusCode},
+    validators::email_validator::is_valid_email,
+};
 use std::fmt::{Display, Error, Formatter};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Email(pub String);
 
 impl Email {
-    pub fn new(raw_email: &str) -> Result<Self, EmailCreationError> {
+    pub fn new(raw_email: &str) -> Result<Self, ApiError> {
         if !is_valid_email(raw_email) {
-            return Err(EmailCreationError::new(&format!(
-                "Incorrect email: '{}'",
-                raw_email
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect email: {}", raw_email),
+                error: None,
+            });
         }
-        Ok(Self {
-            0: raw_email.to_owned(),
-        })
+        Ok(Self(raw_email.to_owned()))
     }
 }
 

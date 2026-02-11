@@ -1,21 +1,23 @@
-use crate::validators::tg_validator::is_valid_tg_account;
-use serde::Serialize;
+use crate::{
+    errors::{ApiError, StatusCode},
+    validators::tg_validator::is_valid_tg_account,
+};
+use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Error, Formatter};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Hash)]
 pub struct TgAccount(pub String);
 
 impl TgAccount {
-    pub fn new(tg_account: &str) -> Result<Self, TgAccountCreationError> {
+    pub fn new(tg_account: &str) -> Result<Self, ApiError> {
         if !is_valid_tg_account(tg_account) {
-            return Err(TgAccountCreationError::new(&format!(
-                "Incorrect tg account: '{}'",
-                tg_account
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect tg account: {}", tg_account),
+                error: None,
+            });
         }
-        Ok(Self {
-            0: tg_account.to_owned(),
-        })
+        Ok(Self(tg_account.to_owned()))
     }
 }
 

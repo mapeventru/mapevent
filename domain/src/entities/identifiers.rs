@@ -1,4 +1,4 @@
-use crate::errors::ApiError;
+use crate::errors::{ApiError, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::{fmt::Debug, str::FromStr};
 
@@ -26,7 +26,7 @@ where
 pub struct UserID<ID: Identifier>(ID);
 impl<ID: Identifier> UserID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -42,7 +42,7 @@ impl<ID: Identifier> From<ID> for UserID<ID> {
 pub struct LocationID<ID: Identifier>(ID);
 impl<ID: Identifier> LocationID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -58,7 +58,7 @@ impl<ID: Identifier> From<ID> for LocationID<ID> {
 pub struct EventID<ID: Identifier>(ID);
 impl<ID: Identifier> EventID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -74,7 +74,7 @@ impl<ID: Identifier> From<ID> for EventID<ID> {
 pub struct SubscriptionID<ID: Identifier>(ID);
 impl<ID: Identifier> SubscriptionID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -90,7 +90,7 @@ impl<ID: Identifier> From<ID> for SubscriptionID<ID> {
 pub struct OrganizerID<ID: Identifier>(ID);
 impl<ID: Identifier> OrganizerID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -106,7 +106,7 @@ impl<ID: Identifier> From<ID> for OrganizerID<ID> {
 pub struct CategoryID<ID: Identifier>(ID);
 impl<ID: Identifier> CategoryID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -123,7 +123,7 @@ impl<ID: Identifier> From<ID> for CategoryID<ID> {
 pub struct RoleRequestID<ID: Identifier>(ID);
 impl<ID: Identifier> RoleRequestID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -139,7 +139,7 @@ impl<ID: Identifier> From<ID> for RoleRequestID<ID> {
 pub struct AdAgentRequestID<ID: Identifier>(ID);
 impl<ID: Identifier> AdAgentRequestID<ID> {
     pub fn new(id: ID) -> Self {
-        Self { 0: id }
+        Self(id)
     }
     pub fn inner(&self) -> &ID {
         &self.0
@@ -159,7 +159,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(UserID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse UserID: '{}', err: {}", s, e),
             error: None,
         })
@@ -173,7 +173,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(LocationID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse LocationID: '{}', err: {}", s, e),
             error: None,
         })
@@ -187,7 +187,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(EventID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse EventID: '{}', err: {}", s, e),
             error: None,
         })
@@ -201,7 +201,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(OrganizerID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse OrganizerID: '{}', err: {}", s, e),
             error: None,
         })
@@ -215,7 +215,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(SubscriptionID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse SubscriptionID: '{}', err: {}", s, e),
             error: None,
         })
@@ -229,7 +229,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(CategoryID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse CategoryID: '{}', err: {}", s, e),
             error: None,
         })
@@ -243,7 +243,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(RoleRequestID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse RoleRequestID: '{}', err: {}", s, e),
             error: None,
         })
@@ -257,7 +257,7 @@ where
     type Err = ApiError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         T::from_str(s).map(AdAgentRequestID).map_err(|e| ApiError {
-            code: 400,
+            code: StatusCode::InvalidRequestData,
             message: format!("Failed to parse AdAgentRequestID: '{}', err: {}", s, e),
             error: None,
         })

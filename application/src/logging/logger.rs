@@ -1,13 +1,15 @@
+use domain::errors::{ApiError, ErrorHandlingUtils};
 use std::fmt::{Display, Error, Formatter};
 use uuid::Uuid;
 
 pub struct SampleRate(pub u32);
 
 impl SampleRate {
-    pub fn new(rate: u32) -> Result<Self, SampleRateCreationError> {
+    pub fn new(rate: u32) -> Result<Self, ApiError> {
         if rate > 100 {
-            return Err(SampleRateCreationError::new(
+            return Err(ErrorHandlingUtils::application_error(
                 format!("incorrect log sample rate: {}", rate).as_str(),
+                None,
             ));
         }
         Ok(Self(rate))

@@ -1,6 +1,5 @@
 [profile.ci]
-# Do not cancel the test run on the first failure.
 fail-fast = false
 
-[profile.ci.junit] # this can be some other profile, too
+[profile.ci.junit]
 path = "junit.xml"

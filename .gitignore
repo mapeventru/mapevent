@@ -5,9 +5,22 @@ old
 load_testing
 data_30
 .env
-tg_bot
+# tg_bot
 frontend/node_modules/
 frontend/package-lock.json
 *.js
 allure-report/
 test_db
+allure
+*.txt
+target_docker
+docker-compose-db.yml
+*.out
+replication
+monitoring
+*.old
+docker-compose-axum-*
+docker-compose-axum2*
+*env*/
+__pycache__/
+metrics/

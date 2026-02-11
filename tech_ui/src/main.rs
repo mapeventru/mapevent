@@ -1,7 +1,7 @@
 use anyhow::Result;
 use application::use_cases::event::create_event_use_case::CreateEventUseCase;
 use application::use_cases::event::find_event_use_case::FindEventUseCase;
-use application::use_cases::event::publish_event_use_case::PublishEventUseCase;
+// use application::use_cases::event::publish_event_use_case::PublishEventUseCase;
 use application::use_cases::event::remove_event_use_case::RemoveEventUseCase;
 use application::use_cases::event::search_events_use_case::SearchEventsUseCase;
 use application::use_cases::event::withdraw_event_use_case::WithdrawEventUseCase;
@@ -18,19 +18,23 @@ use application::use_cases::user::create_user_use_case::CreateUserUseCase;
 use application::use_cases::user::edit_user_use_case::EditUserUseCase;
 use application::use_cases::user::find_user_use_case::FindUserUseCase;
 use application::use_cases::user::remove_user_use_case::RemoveUserUseCase;
-use clap::{Parser, Subcommand};
+// use chrono::{DateTime, Utc};
+use clap::{Args, Parser, Subcommand};
 use database_utils::get_sea_orm_connection;
+use domain::dto::commands::user::UserCreationData;
 use domain::dto::requests::event::EventCreationRequest;
 use domain::dto::requests::location::LocationCreationRequest;
 use domain::dto::requests::organizer::OrganizerCreationRequest;
 use domain::dto::requests::subscription::SubscriptionCreationRequest;
-use domain::dto::requests::user::UserCreationRequest;
+use domain::dto::requests::user::{UserCreationRequest, UserEditRequest};
 use domain::entities::coordinates::{Coordinates, Latitude, Longitude};
-use domain::entities::event::{CategoryFilter, CoordinateFilter, EventFilter};
+// use domain::entities::event::{ };
 use domain::entities::identifiers::{
     CategoryID, EventID, LocationID, OrganizerID, SubscriptionID, UserID,
 };
-use domain::entities::user::UserRole;
+use domain::entities::pagination::PaginationRequest;
+use domain::entities::tg_account::TgAccount;
+use domain::entities::user::{User, UserRole};
 use infrastructure::logging::logger::LogLogger;
 use infrastructure::repositories::seaorm::seaorm_event_repository::SeaormEventRepository;
 use infrastructure::repositories::seaorm::seaorm_location_repository::SeaormLocationRepository;
@@ -39,7 +43,6 @@ use infrastructure::repositories::seaorm::seaorm_subscription_repository::Seaorm
 use infrastructure::repositories::seaorm::seaorm_user_repository::SeaormUserRepository;
 mod database_utils;
 use log::{info, warn};
-use pretty_env_logger;
 use std::collections::HashSet;
 use std::env;
 use uuid::Uuid;
@@ -54,13 +57,76 @@ struct Cli {
     command: Commands,
 }
 
+struct SystemUser {}
+
+impl SystemUser {
+    fn new() -> User<i32> {
+        let creation_data = UserCreationData::new(
+            None,
+            None,
+            None,
+            None,
+            TgAccount::new("@system_user").unwrap(),
+        );
+        User::new(UserID::new(0), creation_data)
+    }
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct LocationFilter {
+    #[arg(long)]
+    pub target_location_id: i32,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct EventFilter {
+    #[arg(long)]
+    pub datetime_filter: Option<DateTimeFilter>,
+    #[arg(long)]
+    pub coordinate_filter: CoordinateFilter,
+    #[arg(long)]
+    pub category_filter: Option<CategoryFilter>,
+    #[arg(long)]
+    pub location_filter: Option<LocationFilter>,
+    #[arg(long)]
+    pub pagination: PaginationRequest,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct CategoryFilter {
+    #[arg(long)]
+    pub category_ids: Vec<i32>,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct DateTimeFilter {
+    #[arg(long)]
+    pub start_datetime: String,
+    #[arg(long)]
+    pub end_datetime: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct InnerCoordinates {
+    latitude: f64,
+    longitude: f64,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct CoordinateFilter {
+    #[arg(long)]
+    pub target_coordinates: InnerCoordinates,
+    #[arg(long)]
+    pub distance_km: Option<f64>,
+}
+
 #[derive(Debug, Subcommand)]
 enum Commands {
     CreateUser {
         #[clap(long)]
-        last_name: String,
+        last_name: Option<String>,
         #[clap(long)]
-        first_name: String,
+        first_name: Option<String>,
         #[clap(long)]
         email: Option<String>,
         #[clap(long)]
@@ -74,16 +140,17 @@ enum Commands {
     RemoveUser {
         id: i32,
     },
-    UserUpdateRole {
+    InnerUserEditRequest {
         id: i32,
-        role: String,
-    },
-    UserUpdateRating {
-        id: i32,
-        rating: usize,
+        role: Option<String>,
+        last_name: Option<String>,
+        first_name: Option<String>,
+        email: Option<String>,
+        phone: Option<String>,
+        tg_account: Option<String>,
     },
 
-    CreateEvent {
+    AdAgentCreateEvent {
         #[clap(long)]
         title: String,
         #[clap(long)]
@@ -97,9 +164,33 @@ enum Commands {
         #[clap(long)]
         category_ids: Vec<String>,
         #[clap(long)]
-        latitude: String,
+        latitude: f64,
         #[clap(long)]
-        longitude: String,
+        longitude: f64,
+        #[clap(long)]
+        start_datetime: String,
+        #[clap(long)]
+        end_datetime: String,
+        #[clap(long)]
+        image_path: String,
+    },
+    UserCreateEvent {
+        #[clap(long)]
+        title: String,
+        #[clap(long)]
+        description: String,
+        #[clap(long)]
+        user_id: String,
+        #[clap(long)]
+        location_id: String,
+        #[clap(long)]
+        organizer_id: String,
+        #[clap(long)]
+        category_ids: Vec<String>,
+        #[clap(long)]
+        latitude: f64,
+        #[clap(long)]
+        longitude: f64,
         #[clap(long)]
         start_datetime: String,
         #[clap(long)]
@@ -110,16 +201,23 @@ enum Commands {
     FindEvent {
         id: i32,
     },
-    SearchEventsByCategories {
-        #[clap(long)]
-        target_latitude: f64,
-        #[clap(long)]
-        target_longitude: f64,
-        #[clap(long)]
-        max_distance_km: f64,
-        #[clap(long)]
-        category_ids: Vec<i32>,
-    },
+    // SearchEventsByCategories {
+    //     // #[clap(long)]
+    //     #[command(flatten)]
+    //     datetime_filter: Option<DateTimeFilter>,
+    //     // #[clap(long)]
+    //     #[command(flatten)]
+    //     coordinate_filter: CoordinateFilter,
+    //     // #[clap(long)]
+    //     #[command(flatten)]
+    //     category_filter: Option<CategoryFilter>,
+    //     // #[clap(long)]
+    //     #[command(flatten)]
+    //     location_filter: Option<LocationFilter>,
+    //     // #[clap(long)]
+    //     #[command(flatten)]
+    //     pagination: PaginationRequest,
+    // },
     RemoveEvent {
         id: i32,
     },
@@ -183,9 +281,8 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let mut db_url = std::env::var("DATABASE_URL").unwrap();
 
-    match cli.db_url {
-        Some(url) => db_url = url,
-        None => (),
+    if let Some(url) = cli.db_url {
+        db_url = url;
     }
 
     let conn = get_sea_orm_connection(&db_url).await.unwrap();
@@ -219,7 +316,13 @@ async fn main() -> Result<()> {
             let repo = SeaormUserRepository::new(conn.clone());
             let use_case = FindUserUseCase::new(&repo, &logger);
             let request_id = Uuid::new_v4();
-            let find_result = use_case.execute(request_id, user_id).await.unwrap();
+            let find_result = use_case
+                .execute(
+                    request_id,
+                    (UserID::new(0), UserRole::System, UserID::new(id)),
+                )
+                .await
+                .unwrap();
             if let Some(user) = find_result {
                 info!("{}", user);
             } else {
@@ -231,45 +334,52 @@ async fn main() -> Result<()> {
             let repo = SeaormUserRepository::new(conn.clone());
             let use_case = RemoveUserUseCase::new(&repo, &logger);
             let request_id = Uuid::new_v4();
-            let removal_result = use_case.execute(request_id, user_id).await;
+            let removal_result = use_case
+                .execute(
+                    request_id,
+                    (UserID::new(0), UserRole::System, UserID::new(id)),
+                )
+                .await;
             match removal_result {
                 Ok(id) => info!("User[{}] was removed successfully", id.inner()),
                 Err(_e) => warn!("{}", _e),
             }
         }
-        Commands::UserUpdateRole { id, role } => {
+        Commands::InnerUserEditRequest {
+            id,
+            role,
+            last_name,
+            first_name,
+            email,
+            phone,
+            tg_account,
+        } => {
             let repo = SeaormUserRepository::new(conn.clone());
-            let user_role = match role.as_str() {
-                "default" => UserRole::Default,
-                "privileged" => UserRole::Privileged,
-                "ad_agent" => UserRole::AdAgent,
-                _ => panic!("No such user role"),
+            let edit_request = UserEditRequest {
+                role,
+                last_name,
+                first_name,
+                email,
+                phone,
+                tg_account,
             };
-            let find_use_case = FindUserUseCase::new(&repo, &logger);
+            let edit_use_case = EditUserUseCase::new(&repo, &logger);
             let request_id = Uuid::new_v4();
-            let find_result = find_use_case.execute(request_id, id.into()).await.unwrap();
-            if let Some(mut user) = find_result {
-                let edit_use_case = EditUserUseCase::new(&repo, &logger);
-                user.set_role(user_role);
-                let request_id = Uuid::new_v4();
-                let id = edit_use_case.execute(request_id, user).await.unwrap();
+            let edit_result = edit_use_case
+                .execute(
+                    request_id,
+                    (
+                        UserID::new(0),
+                        UserRole::System,
+                        UserID::new(id),
+                        edit_request,
+                    ),
+                )
+                .await;
+            if let Ok(id) = edit_result {
                 info!("User[{}] role updated successfully", id.inner());
             } else {
                 info!("Failed to update role for User[{}]", id);
-            }
-        }
-        Commands::UserUpdateRating { id, rating } => {
-            let repo = SeaormUserRepository::new(conn.clone());
-            let find_use_case = FindUserUseCase::new(&repo, &logger);
-            let request_id = Uuid::new_v4();
-            let find_result = find_use_case.execute(request_id, id.into()).await.unwrap();
-            if let Some(mut user) = find_result {
-                let edit_use_case = EditUserUseCase::new(&repo, &logger);
-                user.set_rating(rating);
-                let id = edit_use_case.execute(request_id, user).await.unwrap();
-                info!("User[{}] rating updated successfully", id.inner());
-            } else {
-                info!("Failed to update rating for User[{}]", id);
             }
         }
 
@@ -289,7 +399,7 @@ async fn main() -> Result<()> {
             let use_case = CreateOrganizerUseCase::new(&repo, &logger);
             let request_id = Uuid::new_v4();
             let id = use_case
-                .execute(request_id, new_organizer_request)
+                .execute(request_id, (new_organizer_request, SystemUser::new(), 0))
                 .await
                 .unwrap();
             info!("Organizer[{}] created successfully", id.inner());
@@ -321,7 +431,7 @@ async fn main() -> Result<()> {
             let use_case = CreateLocationUseCase::new(&repo, &logger);
             let request_id = Uuid::new_v4();
             let id = use_case
-                .execute(request_id, new_location_request)
+                .execute(request_id, (new_location_request, SystemUser::new(), 0))
                 .await
                 .unwrap();
             info!("Location[{}] created successfully", id.inner());
@@ -339,7 +449,7 @@ async fn main() -> Result<()> {
             }
         }
 
-        Commands::CreateEvent {
+        Commands::AdAgentCreateEvent {
             title,
             description,
             user_id,
@@ -369,7 +479,42 @@ async fn main() -> Result<()> {
             let use_case = CreateEventUseCase::new(&event_repo, &logger);
             let request_id = Uuid::new_v4();
             let id = use_case
-                .execute(request_id, new_event_request)
+                .execute(request_id, (new_event_request, SystemUser::new(), 0))
+                .await
+                .unwrap();
+            info!("Event[{}] created successfully", id.inner());
+        }
+        Commands::UserCreateEvent {
+            title,
+            description,
+            user_id,
+            location_id,
+            organizer_id,
+            category_ids,
+            latitude,
+            longitude,
+            start_datetime,
+            end_datetime,
+            image_path,
+        } => {
+            let new_event_request = EventCreationRequest {
+                title,
+                description,
+                user_id,
+                location_id,
+                organizer_id,
+                category_ids,
+                latitude,
+                longitude,
+                start_datetime,
+                end_datetime,
+                image_path,
+            };
+            let event_repo = SeaormEventRepository::new(conn.clone());
+            let use_case = CreateEventUseCase::new(&event_repo, &logger);
+            let request_id = Uuid::new_v4();
+            let id = use_case
+                .execute(request_id, (new_event_request, SystemUser::new(), 0))
                 .await
                 .unwrap();
             info!("Event[{}] created successfully", id.inner());
@@ -435,14 +580,14 @@ async fn main() -> Result<()> {
                 Err(_e) => warn!("{}", _e),
             }
         }
-        Commands::PublishEvent { id } => {
+        Commands::lishEvent { id } => {
             let event_id = EventID::<i32>::new(id);
             let repo = SeaormEventRepository::new(conn.clone());
-            let use_case = PublishEventUseCase::new(&repo, &logger);
+            let use_case = lishEventUseCase::new(&repo, &logger);
             let request_id = Uuid::new_v4();
-            let publish_result = use_case.execute(request_id, event_id).await;
-            match publish_result {
-                Ok(id) => info!("Event[{}] was published successfully", id.inner()),
+            let lish_result = use_case.execute(request_id, event_id).await;
+            match lish_result {
+                Ok(id) => info!("Event[{}] was lished successfully", id.inner()),
                 Err(_e) => warn!("{}", _e),
             }
         }

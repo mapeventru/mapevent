@@ -4,7 +4,7 @@ use domain::{
     dto::{commands::event::EventCreationData, requests::event::EventCreationRequest},
     entities::{
         event::Event,
-        identifiers::{EventID, Identifier},
+        identifiers::{EventID, Identifier, UserID},
     },
 };
 
@@ -20,16 +20,16 @@ impl<ID: Identifier> EventMother<ID> {
     }
     pub fn event_creation_request(id: ID) -> EventCreationRequest {
         let start_datetime: chrono::DateTime<Utc> = "2025-09-12T23:38:45.0Z".parse().unwrap();
-        let end_datetime = start_datetime + Duration::days(7);
+        let end_datetime = start_datetime + Duration::days(3650);
         let creation_request = EventCreationRequest::new(
             format!("Event #{:#?}", id),
             "Some event description".to_owned(),
-            "123".to_owned(),
-            "234".to_owned(),
-            "345".to_owned(),
+            // format!("{:#?}", id),
+            format!("{:#?}", id),
+            format!("{:#?}", id),
             vec!["1".to_owned(), "2".to_owned()],
-            "45.0".to_owned(),
-            "60.0".to_owned(),
+            45.0,
+            60.0,
             start_datetime.to_rfc3339(),
             end_datetime.to_rfc3339(),
             "/path/to/image".to_owned(),
@@ -40,9 +40,9 @@ impl<ID: Identifier> EventMother<ID> {
         let request = Self::event_creation_request(id);
         EventCreationData::from_request(request).unwrap()
     }
-    pub fn event(id: ID) -> Event<ID> {
+    pub fn event(id: ID, user_id: UserID<ID>) -> Event<ID> {
         let creation_data = Self::event_creation_data(id.clone());
-        Event::new(EventID::new(id), creation_data)
+        Event::new(EventID::new(id), creation_data, user_id)
     }
 }
 

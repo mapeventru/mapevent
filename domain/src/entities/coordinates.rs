@@ -2,18 +2,21 @@ use haversine;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Error, Formatter};
 
+use crate::errors::{ApiError, StatusCode};
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Latitude(pub f64);
 
 impl Latitude {
-    pub fn new(raw_latitude: f64) -> Result<Self, LatitudeCreationError> {
+    pub fn new(raw_latitude: f64) -> Result<Self, ApiError> {
         if f64::abs(raw_latitude) > 90.0 {
-            return Err(LatitudeCreationError::new(&format!(
-                "Incorrect latitude: {}",
-                raw_latitude
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Failed to parse latitude: '{}'", raw_latitude),
+                error: None,
+            });
         }
-        Ok(Self { 0: raw_latitude })
+        Ok(Self(raw_latitude))
     }
 }
 
@@ -46,14 +49,15 @@ impl Display for LatitudeCreationError {
 pub struct Longitude(pub f64);
 
 impl Longitude {
-    pub fn new(raw_longitude: f64) -> Result<Self, LongitudeCreationError> {
+    pub fn new(raw_longitude: f64) -> Result<Self, ApiError> {
         if f64::abs(raw_longitude) > 180.0 {
-            return Err(LongitudeCreationError::new(&format!(
-                "Incorrect Longitude: {}",
-                raw_longitude
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Failed to parse longitude: '{}'", raw_longitude),
+                error: None,
+            });
         }
-        Ok(Self { 0: raw_longitude })
+        Ok(Self(raw_longitude))
     }
 }
 
@@ -103,11 +107,10 @@ impl Coordinates {
     }
 
     pub fn find_linear_distance(p1: &Self, p2: &Self) -> f64 {
-        let distance = f64::sqrt(
+        f64::sqrt(
             f64::powi(p1.get_latitude().0 - p2.get_latitude().0, 2)
                 + f64::powi(p1.get_longitude().0 - p2.get_longitude().0, 2),
-        );
-        distance
+        )
     }
 
     pub fn distance_km(&self, other: &Self) -> f64 {

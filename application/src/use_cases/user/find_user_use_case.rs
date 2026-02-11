@@ -2,7 +2,7 @@ use crate::logging::logger::Logger;
 use crate::use_cases::interfaces::AbstractUseCase;
 use async_trait::async_trait;
 use domain::entities::identifiers::{Identifier, UserID};
-use domain::entities::user::User;
+use domain::entities::user::{User, UserRole};
 use domain::{
     errors::{ApiError, ErrorHandlingUtils},
     repositories::user_repository::UserRepository,
@@ -28,15 +28,21 @@ impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger> FindUserUseCase<'
 
 #[async_trait]
 impl<'a, 'b, ID: Identifier, R: UserRepository<ID>, L: Logger>
-    AbstractUseCase<UserID<ID>, Option<User<ID>>> for FindUserUseCase<'a, 'b, ID, R, L>
+    AbstractUseCase<(UserID<ID>, UserRole, UserID<ID>), Option<User<ID>>>
+    for FindUserUseCase<'a, 'b, ID, R, L>
 {
     async fn execute(
         &self,
         request_id: Uuid,
-        user_id: UserID<ID>,
+        (operator_id, user_role, user_id): (UserID<ID>, UserRole, UserID<ID>),
     ) -> Result<Option<User<ID>>, ApiError> {
         self.logger
             .info(request_id, &format!("User[{:?}] find request", user_id));
+        if operator_id != user_id && user_role < UserRole::Moderator {
+            let err_msg = "Failed to find user: not a moderator";
+            self.logger.warn(request_id, err_msg);
+            return Err(ErrorHandlingUtils::forbidden_error(err_msg));
+        }
         let find_result = self.repository.find_by_id(user_id.clone()).await;
         match find_result {
             Ok(found) => {

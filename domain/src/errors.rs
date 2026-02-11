@@ -1,10 +1,22 @@
 use std::{error::Error, fmt};
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[repr(u16)]
+pub enum StatusCode {
+    ClientError = 400,
+    Unauthorized = 401,
+    Forbidden = 403,
+    NotFound = 404,
+    InvalidRequestData = 422,
+    TooManyRequests = 429,
+    ServerError = 500,
+}
+
 #[derive(Debug)]
 pub struct ApiError {
-    pub code: u16,
+    pub code: StatusCode,
     pub message: String,
-    pub error: Option<Box<dyn Error>>,
+    pub error: Option<Box<dyn Error + Send + Sync>>,
 }
 
 impl fmt::Display for ApiError {
@@ -25,7 +37,7 @@ impl ApiError {
         String::from(&self.message)
     }
 
-    pub fn get_error_code(&self) -> u16 {
+    pub fn get_error_code(&self) -> StatusCode {
         self.code
     }
     pub fn add_message_prefix(&mut self, prefix: &str) {
@@ -38,47 +50,68 @@ impl std::error::Error for ApiError {}
 pub struct ErrorHandlingUtils {}
 
 impl ErrorHandlingUtils {
-    pub fn client_error(error_message: &str, error: Option<Box<dyn Error>>) -> ApiError {
+    pub fn client_error(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
         ApiError {
-            code: 400,
+            code: StatusCode::ClientError,
             message: String::from(error_message),
             error,
         }
     }
-    pub fn invalid_request_data_format(error_message: &str) -> ApiError {
+    pub fn not_found_error(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
         ApiError {
-            code: 400,
+            code: StatusCode::NotFound,
             message: String::from(error_message),
-            error: None,
-        }
-    }
-    pub fn invalid_request_data(error: Option<Box<dyn Error>>) -> ApiError {
-        let invalid_request_data_message = "Error: invalid request data";
-        ApiError {
-            code: 400,
-            message: String::from(invalid_request_data_message),
             error,
         }
     }
-    pub fn unauthorized_error() -> ApiError {
-        let unauthorized_message = "Error: not authenticated or token expired";
+    pub fn invalid_request_data_format(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
+        let invalid_request_data_message =
+            format!("Error: invalid request data: ({})", error_message);
         ApiError {
-            code: 401,
-            message: String::from(unauthorized_message),
+            code: StatusCode::InvalidRequestData,
+            message: invalid_request_data_message,
+            error,
+        }
+    }
+    pub fn unauthorized_error(error_message: &str) -> ApiError {
+        let unauthorized_message = format!("Error: not authenticated: ({})", error_message);
+        ApiError {
+            code: StatusCode::Unauthorized,
+            message: unauthorized_message,
             error: None,
         }
     }
-    pub fn forbidden_error() -> ApiError {
-        let forbdden_message = "Error: resource not allowed";
+    pub fn forbidden_error(error_message: &str) -> ApiError {
+        let forbidden_message = format!("Error: resource not allowed ({})", error_message);
         ApiError {
-            code: 403,
-            message: String::from(forbdden_message),
+            code: StatusCode::Forbidden,
+            message: forbidden_message,
             error: None,
         }
     }
-    pub fn application_error(error_message: &str, error: Option<Box<dyn Error>>) -> ApiError {
+    pub fn too_many_requests(error_message: &str) -> ApiError {
+        let forbidden_message = format!("Error: too many requests ({})", error_message);
         ApiError {
-            code: 500,
+            code: StatusCode::TooManyRequests,
+            message: forbidden_message,
+            error: None,
+        }
+    }
+    pub fn application_error(
+        error_message: &str,
+        error: Option<Box<dyn Error + Send + Sync>>,
+    ) -> ApiError {
+        ApiError {
+            code: StatusCode::ServerError,
             message: String::from(error_message),
             error,
         }

@@ -39,7 +39,7 @@ impl<'a, 'b, ID: Identifier, RE: AdAgentRequestRepository<ID>, L: Logger>
 {
     async fn execute(&self, request_id: Uuid, _: ()) -> Result<Vec<AdAgentRequest<ID>>, ApiError> {
         self.logger
-            .info(request_id, &format!("Get all AdAgentRequests request"));
+            .info(request_id, "Get all AdAgentRequests request");
         let result_ad_agent_requests = self.repository.get_all_ad_agent_requests().await;
         match result_ad_agent_requests {
             Ok(result_ad_agent_requests) => {

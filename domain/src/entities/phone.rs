@@ -1,4 +1,7 @@
-use crate::validators::phone_validator::is_valid_phone_number;
+use crate::{
+    errors::{ApiError, StatusCode},
+    validators::phone_validator::is_valid_phone_number,
+};
 use serde::Serialize;
 use std::fmt::{Display, Error, Formatter};
 
@@ -6,16 +9,15 @@ use std::fmt::{Display, Error, Formatter};
 pub struct Phone(pub String);
 
 impl Phone {
-    pub fn new(phone: &str) -> Result<Self, PhoneCreationError> {
+    pub fn new(phone: &str) -> Result<Self, ApiError> {
         if !is_valid_phone_number(phone) {
-            return Err(PhoneCreationError::new(&format!(
-                "Incorrect phone number: '{}'",
-                phone
-            )));
+            return Err(ApiError {
+                code: StatusCode::InvalidRequestData,
+                message: format!("Incorrect phone number: {}", phone),
+                error: None,
+            });
         }
-        Ok(Self {
-            0: phone.to_owned(),
-        })
+        Ok(Self(phone.to_owned()))
     }
 }
 

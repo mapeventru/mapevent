@@ -23,7 +23,7 @@ impl<ID: Identifier> SubscriptionMother<ID> {
     pub fn event_category_subscription_creation_request(id: ID) -> SubscriptionCreationRequest {
         SubscriptionCreationRequest::new(
             "EventCategory".to_owned(),
-            "123".to_owned(),
+            format!("{:#?}", id),
             format!("{:#?}", id),
         )
     }
